@@ -41,6 +41,12 @@ class Settings(BaseSettings):
     # Katalog necha soniyada bir yangilanadi
     supplier_sync_seconds: int = 180
 
+    # Moonum (moonum-tg.com) — Telegram raqamlari. Kalit bo‘sh bo‘lsa — o‘chiq.
+    moonum_api_key: str = ""
+    moonum_api_url: str = "https://moonum-tg.com/v2/"
+    # Kuniga 5000 so‘rov chegarasi bor, shuning uchun katalog siyrakroq yangilanadi
+    moonum_sync_seconds: int = 600
+
     admin_emails: str = ""
     admin_telegram_ids: str = ""
 

@@ -90,7 +90,7 @@ class ProductOut(ORM):
     # Xariddan so‘ng darhol beriladimi (avtomatik matnning o‘zi ommaga ko‘rsatilmaydi)
     instant_delivery: bool
     notes: str
-    # own | canboso (ta’minotchi)
+    # own | canboso | moonum (ta’minotchilar)
     source: str
     brand: str | None
     # Xaridda so‘raladigan ma’lumot: email | accounts | None

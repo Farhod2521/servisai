@@ -118,7 +118,7 @@ async def notify_order_created(order: Order, user: User, delivery_time: str, *, 
             )
         await send_message(user.telegram_id, text)
     paid = "\n💳 Hisobdan to‘landi" if order.paid_from_balance else ""
-    state = "\n✅ Avtomatik yetkazildi" if done else "\n⏳ Yetkazib berish kerak (admin panel → Buyurtmalar)"
+    state = "\n✅ Avtomatik yetkazildi" if done else "\n⚙️ Raqam berildi, kirish kodi avtomatik kutilmoqda" if order.supplier_ref and order.supplier_ref.startswith("mn:") else "\n⏳ Yetkazib berish kerak (admin panel → Buyurtmalar)"
     await send_message(
         settings.telegram_admin_chat_id, f"🆕 Yangi buyurtma\n\n{summary}{paid}{state}\nMijoz: {user_contact(user)}"
     )

@@ -15,6 +15,7 @@ from ..schemas import (
 )
 from ..shop import ShopError, place_order
 from ..stock import give_back, was_auto_delivered
+from ..supplier import moonum
 from ..supplier.fulfill import fulfill
 from ..wallet import change_balance
 
@@ -37,7 +38,7 @@ async def create_order(data: OrderCreate, user: CurrentUser, session: SessionDep
     product = await session.get(Product, data.product_id)
     if product is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Mahsulot topilmadi")
-    delivery_time = product.delivery_time
+    delivery_time, source = product.delivery_time, product.source
     try:
         order = await place_order(
             session,
@@ -57,7 +58,8 @@ async def create_order(data: OrderCreate, user: CurrentUser, session: SessionDep
         order = await _get_order(session, order.id)
     user = await session.get(User, user.id)
     # Ta’minotchi rad etgan (bekor qilingan, pul qaytarilgan) buyurtma haqida admin alohida xabar oladi
-    if order.status != OrderStatus.cancelled:
+    # Moonum raqami fonda olinadi — xabarni o‘sha jarayon yuboradi (supplier/moonum.py)
+    if order.status != OrderStatus.cancelled and source != moonum.SOURCE:
         background.add_task(notify_order_created, order, user, delivery_time)
     return order
 

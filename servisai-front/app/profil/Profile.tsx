@@ -424,6 +424,21 @@ function OrderRow({
       .catch((e: Error) => setError(e.message));
   }, [open, order.id, order.status]);
 
+  // Ochiq turgan tugallanmagan buyurtma (masalan, kod kutilayotgan raqam) o‘zi yangilanib turadi
+  const unfinished = order.status === "paid" || order.status === "processing";
+  useEffect(() => {
+    if (!open || !unfinished) return;
+    const timer = setInterval(() => {
+      api<OrderDetail>(`/orders/${order.id}`)
+        .then((d) => {
+          setDetail(d);
+          if (d.status !== order.status) onChange(d);
+        })
+        .catch(() => {});
+    }, 6000);
+    return () => clearInterval(timer);
+  }, [open, unfinished, order.id, order.status, onChange]);
+
   const cancel = async () => {
     if (!confirm(`${order.number} buyurtmasini bekor qilasizmi?`)) return;
     setCancelling(true);

@@ -34,7 +34,7 @@ async def fulfill(session: AsyncSession, order: Order) -> str | None:
     `order.events` oldindan yuklangan bo‘lishi kerak.
     """
     product = await session.get(Product, order.product_id) if order.product_id else None
-    if product is None or product.delivery_mode != "supplier" or not product.external_id or order.status != OrderStatus.paid:
+    if product is None or product.source != "canboso" or product.delivery_mode != "supplier" or not product.external_id or order.status != OrderStatus.paid:
         return None
 
     need = product.needs_input

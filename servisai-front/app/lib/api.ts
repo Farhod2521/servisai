@@ -116,8 +116,8 @@ export type Product = {
   instant_delivery: boolean;
   /** "Muhim ma’lumot": qoidalar, kafolat shartlari */
   notes: string;
-  /** own — admin qo‘shgan; canboso — ta’minotchidan avtomatik */
-  source: "own" | "canboso";
+  /** own — admin qo‘shgan; canboso, moonum (Telegram raqamlari) — ta’minotchidan avtomatik */
+  source: "own" | "canboso" | "moonum";
   /** Katalogdagi brend guruhi ("ChatGPT", "Claude"...) */
   brand: string | null;
   /** Xaridda so‘raladi: email (emailga taklif) yoki accounts (o‘z akkauntingizni yangilash) */

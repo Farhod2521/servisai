@@ -201,9 +201,9 @@ export default function ProductForm({
 
         <div className="grid gap-6 p-6 lg:grid-cols-[minmax(0,1fr)_260px]">
           <div className="space-y-5">
-            {product?.source === "canboso" && (
+            {product && product.source !== "own" && (
               <p className="rounded-2xl bg-sky-50 px-4 py-3 text-sm leading-relaxed text-sky-900 ring-1 ring-sky-100">
-                <b>Ta’minotchi mahsuloti.</b> Nomi, narxi, soni va tavsifi har 3 daqiqada ta’minotchidan avtomatik yangilanadi, xarid
+                <b>Ta’minotchi mahsuloti.</b> Nomi, narxi, soni va tavsifi ta’minotchidan avtomatik yangilanadi, xarid
                 ham avtomatik bajariladi. Bu yerda faqat <b>faolligi, tartibi, belgisi, eski narxi, sotilganlar soni, muhim ma’lumot</b> va
                 logosi saqlanadi.
                 {product.supplier_price !== null && (

@@ -15,6 +15,9 @@ const sortOptions = [
 ] as const;
 type SortId = (typeof sortOptions)[number]["id"];
 
+// Katalogda yuzlab mahsulot bor — kartochkalar bo‘lib-bo‘lib chiqariladi
+const PAGE_SIZE = 60;
+
 export default function Catalog() {
   const { products: apiProducts, error, loading } = useProducts();
   const [query, setQuery] = useState("");
@@ -23,6 +26,11 @@ export default function Catalog() {
   const [sort, setSort] = useState<SortId>("popular");
   const [view, setView] = useState<"grid" | "list">("grid");
   const [favorites, setFavorites] = useState<Set<string>>(new Set());
+
+  // Filtr o‘zgarsa ro‘yxat yana boshidan ko‘rsatiladi
+  const filterKey = `${query}|${category}|${brand}|${sort}`;
+  const [page, setPage] = useState({ key: filterKey, limit: PAGE_SIZE });
+  const limit = page.key === filterKey ? page.limit : PAGE_SIZE;
 
   // API tartibi (admin bergan sort_order) "Ommabop" saralash sifatida ishlatiladi
   const products = useMemo(() => (apiProducts ?? []).map(toCatalogProduct), [apiProducts]);
@@ -229,8 +237,9 @@ export default function Catalog() {
             </button>
           </div>
         ) : visible.length > 0 ? (
+          <>
           <div className={view === "grid" ? "mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3" : "mt-5 space-y-4"}>
-            {visible.map((p) => (
+            {visible.slice(0, limit).map((p) => (
               <ProductCard
                 key={p.id}
                 product={p}
@@ -240,6 +249,15 @@ export default function Catalog() {
               />
             ))}
           </div>
+          {visible.length > limit && (
+            <button
+              onClick={() => setPage({ key: filterKey, limit: limit + PAGE_SIZE })}
+              className="mx-auto mt-6 block rounded-xl bg-white px-6 py-3 text-sm font-semibold text-brand ring-1 ring-slate-200 hover:ring-brand"
+            >
+              Yana ko‘rsatish ({visible.length - limit})
+            </button>
+          )}
+          </>
         ) : (
           <div className="mt-5 rounded-3xl bg-white px-6 py-16 text-center ring-1 ring-slate-100">
             <p className="text-lg font-semibold">Hech narsa topilmadi</p>

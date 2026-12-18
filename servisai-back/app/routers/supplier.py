@@ -5,7 +5,7 @@ from sqlalchemy import func, select
 
 from ..deps import AdminUser, SessionDep
 from ..models import Product
-from ..supplier import client, sync
+from ..supplier import client, moonum, sync
 
 router = APIRouter(prefix="/admin/supplier", tags=["admin"])
 
@@ -26,6 +26,13 @@ async def supplier_status(_: AdminUser, session: SessionDep):
         "active": active,
         "last_sync_at": sync.last_sync_at,
         "last_errors": (sync.last_result.errors[:5] if sync.last_result else []),
+        "moonum": {
+            "enabled": moonum.enabled(),
+            "balance_usd": await moonum.fetch_balance() if moonum.enabled() else None,
+            "active": await session.scalar(
+                select(func.count(Product.id)).where(Product.source == moonum.SOURCE, Product.is_active)
+            ),
+        },
     }
 
 
@@ -38,3 +45,13 @@ async def supplier_sync(_: AdminUser, session: SessionDep):
     except client.SupplierError as e:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(e))
     return {"created": result.created, "updated": result.updated, "hidden": result.hidden, "skipped": result.skipped, "errors": result.errors[:5]}
+
+
+@router.post("/moonum/sync")
+async def moonum_sync(_: AdminUser, session: SessionDep):
+    if not moonum.enabled():
+        raise HTTPException(status.HTTP_409_CONFLICT, "MOONUM_API_KEY sozlanmagan")
+    try:
+        return await moonum.sync(session)
+    except client.SupplierError as e:
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(e))

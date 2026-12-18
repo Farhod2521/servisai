@@ -6,6 +6,7 @@ import { useAuth } from "../../components/auth/AuthProvider";
 import Confetti from "../../components/Confetti";
 import { CartFilled, Clock, Close, Copy, Send, Wallet } from "../../components/icons";
 import { formatPrice } from "../catalog-data";
+import NumberOrder from "./NumberOrder";
 import { api, ApiError, type OrderDetail } from "../../lib/api";
 
 // To‘lov tizimi ulanmaguncha to‘lov operator orqali Telegramda amalga oshiriladi
@@ -21,6 +22,7 @@ export default function BuyButton({
   deliveryTime,
   needsInput = null,
   fixedQuantity = null,
+  liveNumber = false,
 }: {
   productId: string;
   duration: number;
@@ -32,6 +34,8 @@ export default function BuyButton({
   needsInput?: "email" | "accounts" | null;
   /** Bir martada faqat shuncha dona olinadi */
   fixedQuantity?: number | null;
+  /** Telegram raqami: raqam va kod buyurtmadan keyin fonda keladi */
+  liveNumber?: boolean;
 }) {
   const { user, openLogin, refreshUser } = useAuth();
   const [qtyText, setQtyText] = useState(String(fixedQuantity ?? 1));
@@ -118,6 +122,8 @@ export default function BuyButton({
         </div>
       );
     }
+
+    if (liveNumber) return <NumberOrder order={order} onChange={setOrder} />;
 
     // Avtomatik mahsulot: buyurtma darhol bajariladi va ma’lumot shu yerda beriladi
     if (order.status === "completed" && order.delivery_info) {

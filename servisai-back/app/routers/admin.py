@@ -278,7 +278,7 @@ SUPPLIER_EDITABLE = {"is_active", "sort_order", "badge", "old_price", "sold_base
 async def update_product(product_id: str, data: ProductUpdate, _: AdminUser, session: SessionDep):
     product = await _get(session, product_id)
     changes = data.model_dump(exclude_unset=True)
-    if product.source == "canboso":
+    if product.source != "own":
         # Nom, narx, soni va boshqalar har sinxronlashda ta’minotchidan yangilanadi — faqat saytdagi ko‘rinishi o‘zgaradi
         changes = {k: v for k, v in changes.items() if k in SUPPLIER_EDITABLE}
     # badge va old_price ni null qilib olib tashlash mumkin, qolganlari majburiy

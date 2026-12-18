@@ -9,6 +9,8 @@ import { badgeStyles, catalogCategories, discountPercent, durationText, formatCo
 import Linkify from "../../components/Linkify";
 import BuyButton from "./BuyButton";
 
+const OTHERS_SHOWN = 12;
+
 /** `children` — mahsulot ma’lumoti va "Boshqa servislar" orasida turadigan server bo‘limi */
 export default function ProductDetail({ id, children }: { id: string; children: ReactNode }) {
   const { products, error, loading } = useProducts();
@@ -44,7 +46,11 @@ export default function ProductDetail({ id, children }: { id: string; children: 
   const chips = [
     ...new Set([sellers.find((s) => s.id === p.seller)?.label, productTypes.find((t) => t.id === p.type)?.label].filter(Boolean)),
   ];
-  const others = products!.filter((o) => o.id !== p.id).map(toCatalogProduct);
+  // Yuzlab raqamlar sahifani to‘ldirib yubormasin: avval shu brenddagilar, jami OTHERS_SHOWN ta
+  const rest = products!.filter((o) => o.id !== p.id);
+  const sameBrand = (o: (typeof rest)[number]) => p.brand !== null && o.brand === p.brand;
+  const others = [...rest.filter(sameBrand), ...rest.filter((o) => !sameBrand(o))].slice(0, OTHERS_SHOWN).map(toCatalogProduct);
+  const isNumber = p.source === "moonum";
   const soldOut = isSoldOut(p);
   const stock = stockLabel(p);
 
@@ -117,7 +123,7 @@ export default function ProductDetail({ id, children }: { id: string; children: 
                 <div className="flex items-end justify-between gap-3">
                   <div>
                     <h2 className="text-2xl font-bold">Nimalar kiradi?</h2>
-                    <p className="mt-1 text-sm text-slate-500">Obuna bilan birga beriladigan imkoniyatlar</p>
+                    <p className="mt-1 text-sm text-slate-500">{isNumber ? "Raqam bilan birga" : "Obuna bilan birga beriladigan imkoniyatlar"}</p>
                   </div>
                   <span className="hidden rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700 sm:inline">
                     {p.features.length} ta imkoniyat
@@ -156,8 +162,8 @@ export default function ProductDetail({ id, children }: { id: string; children: 
 
             <ul className="order-3 grid gap-3 sm:grid-cols-3">
               {[
-                { icon: Bolt, tone: "bg-violet-50 text-violet-500", title: "Tez faollashtirish", text: "To‘lovdan so‘ng operator tezda faollashtiradi" },
-                { icon: Shield, tone: "bg-emerald-50 text-emerald-500", title: "100% ishonchli", text: "Muammo bo‘lsa pul hisobingizga qaytadi" },
+                { icon: Bolt, tone: "bg-violet-50 text-violet-500", title: "Tez faollashtirish", text: isNumber ? "Raqam va kod avtomatik beriladi" : "To‘lovdan so‘ng operator tezda faollashtiradi" },
+                { icon: Shield, tone: "bg-emerald-50 text-emerald-500", title: "100% ishonchli", text: isNumber ? "Raqam berilmasa pul hisobingizga qaytadi" : "Muammo bo‘lsa pul hisobingizga qaytadi" },
                 { icon: Headset, tone: "bg-sky-50 text-sky-500", title: "24/7 yordam", text: "Savollaringizga istalgan vaqtda javob" },
               ].map(({ icon: Icon, tone, title, text }) => (
                 <li key={title} className="flex gap-3 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-100">
@@ -193,7 +199,7 @@ export default function ProductDetail({ id, children }: { id: string; children: 
 
               <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-5">
                 <div>
-                  <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">Obuna muddati</p>
+                  <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">{isNumber ? "Miqdori" : "Obuna muddati"}</p>
                   <div className="mt-2 flex flex-wrap gap-2">
                     {p.durations.map((d) => (
                       <span key={d} className="rounded-xl bg-brand-soft px-4 py-2 text-sm font-semibold text-brand ring-2 ring-brand">
@@ -254,6 +260,7 @@ export default function ProductDetail({ id, children }: { id: string; children: 
                     deliveryTime={p.delivery_time}
                     needsInput={p.needs_input}
                     fixedQuantity={p.fixed_quantity}
+                    liveNumber={isNumber}
                   />
                   <p className="mt-3 text-center text-xs text-slate-500">To‘lov hisobingizdan yechiladi · Hisobni karta orqali to‘ldirasiz</p>
                 </div>

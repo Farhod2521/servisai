@@ -4,6 +4,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import APIRouter, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.staticfiles import StaticFiles
 
 from . import brand_logos
@@ -14,15 +15,21 @@ from .config import settings
 from .logos import PUBLIC_FOLDERS, media_dir
 from .routers import admin, announcements, auth, orders, products, referrals, suggestions, supplier, users, wallet
 from .supplier import client as supplier_client
+from .supplier import moonum
 from .supplier.sync import run_forever as supplier_sync_forever
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     # Ta’minotchi katalogi fonda yangilanib turadi (kalit .env da bo‘lsa)
-    task = asyncio.create_task(supplier_sync_forever(settings.supplier_sync_seconds)) if supplier_client.enabled() else None
+    tasks = []
+    if supplier_client.enabled():
+        tasks.append(asyncio.create_task(supplier_sync_forever(settings.supplier_sync_seconds)))
+    if moonum.enabled():
+        tasks.append(asyncio.create_task(moonum.run_sync(settings.moonum_sync_seconds)))
+        tasks.append(asyncio.create_task(moonum.run_worker()))
     yield
-    if task:
+    for task in tasks:
         task.cancel()
 
 
@@ -30,6 +37,8 @@ app = FastAPI(
     title="servisai.uz API", version="1.0.0", docs_url="/api/docs", openapi_url="/api/openapi.json", lifespan=lifespan
 )
 
+# Katalog yuzlab mahsulotdan iborat — siqib yuboriladi
+app.add_middleware(GZipMiddleware, minimum_size=2000)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origin_list,

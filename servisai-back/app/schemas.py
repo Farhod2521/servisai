@@ -166,6 +166,12 @@ class ProductUpdate(ProductFields):
     pass
 
 
+class DayPoint(BaseModel):
+    date: str
+    revenue: int
+    orders: int
+
+
 class AdminStats(BaseModel):
     users_total: int
     users_new_7d: int

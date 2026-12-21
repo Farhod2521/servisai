@@ -162,6 +162,13 @@ export type ProductInput = Omit<
   | "source" | "brand" | "needs_input" | "fixed_quantity" | "external_id" | "supplier_price"
 > & { id?: string };
 
+export type DayPoint = {
+  /** "2026-12-21" */
+  date: string;
+  revenue: number;
+  orders: number;
+};
+
 export type AdminStats = {
   users_total: number;
   users_new_7d: number;

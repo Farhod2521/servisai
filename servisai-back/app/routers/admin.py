@@ -16,6 +16,7 @@ from ..schemas import (
     AdminUserList,
     AdminUserOut,
     AdminUserTopUp,
+    DayPoint,
     DeliveryItemOut,
     DeliveryItemsAdd,
     DeliveryItemsAddOut,
@@ -72,6 +73,32 @@ async def stats(_: AdminUser, session: SessionDep):
         topups_pending=topups_pending or 0,
         suggestions_new=suggestions_new or 0,
     )
+
+
+@router.get("/charts", response_model=list[DayPoint])
+async def charts(_: AdminUser, session: SessionDep, days: int = Query(default=14, ge=7, le=60)):
+    """Kunlik sotuv: tushum va buyurtmalar soni (lokal vaqt bo'yicha)."""
+    now = datetime.now(timezone.utc).astimezone()
+    start = (now - timedelta(days=days - 1)).replace(hour=0, minute=0, second=0, microsecond=0)
+    rows = (
+        await session.execute(
+            select(
+                func.date(Order.created_at).label("day"),
+                func.coalesce(func.sum(case((Order.status.in_(PAID), Order.price))), 0),
+                func.count(case((Order.status.in_(PAID), 1))),
+            )
+            .where(Order.created_at >= start)
+            .group_by("day")
+            .order_by("day")
+        )
+    ).all()
+    by_day = {str(day): (int(rev), int(cnt)) for day, rev, cnt in rows}
+    out = []
+    for i in range(days):
+        d = (start + timedelta(days=i)).date()
+        rev, cnt = by_day.get(d.isoformat(), (0, 0))
+        out.append(DayPoint(date=d.isoformat(), revenue=rev, orders=cnt))
+    return out
 
 
 @router.get("/orders", response_model=list[AdminOrderOut])

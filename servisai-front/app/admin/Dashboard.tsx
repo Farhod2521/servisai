@@ -1,12 +1,13 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
-import { Box, Plus, Receipt, Users, Wallet } from "../components/icons";
-import { api, formatDate, statusMeta, type AdminOrder, type AdminStats, type TopProduct } from "../lib/api";
+import { Box, CheckCircle, Clock, Plus, Receipt, Users, Wallet } from "../components/icons";
+import { api, formatDate, statusMeta, type AdminOrder, type AdminStats, type DayPoint, type OrderStatus, type TopProduct } from "../lib/api";
 import { durationText, formatPrice } from "../mahsulotlar/catalog-data";
 import { Card, ErrorText } from "../profil/ui";
+import RevenueChart from "./RevenueChart";
 
-type Data = { stats: AdminStats; orders: AdminOrder[]; top: TopProduct[] };
+type Data = { stats: AdminStats; orders: AdminOrder[]; top: TopProduct[]; charts: DayPoint[] };
 
 export default function Dashboard({
   onAddProduct,
@@ -25,29 +26,43 @@ export default function Dashboard({
       api<AdminStats>("/admin/stats"),
       api<AdminOrder[]>("/admin/orders?limit=8"),
       api<TopProduct[]>("/admin/top-products"),
+      api<DayPoint[]>("/admin/charts?days=14"),
     ])
-      .then(([stats, orders, top]) => setData({ stats, orders, top }))
+      .then(([stats, orders, top, charts]) => setData({ stats, orders, top, charts }))
       .catch((e: Error) => setError(e.message));
   }, []);
 
   if (error) return <ErrorText text={error} />;
   if (!data) {
     return (
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {[0, 1, 2, 3].map((i) => (
-          <div key={i} className="h-32 animate-pulse rounded-3xl bg-white" />
-        ))}
+      <div className="space-y-4">
+        <div className="h-[76px] animate-pulse rounded-3xl bg-white" />
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          {[0, 1, 2, 3].map((i) => (
+            <div key={i} className="h-32 animate-pulse rounded-3xl bg-white" />
+          ))}
+        </div>
       </div>
     );
   }
 
-  const { stats, orders, top } = data;
+  const { stats, orders, top, charts } = data;
+
+  // Oxirgi 7 kun tushumi (grafik ma'lumotidan): bugun + oldingi 6 kun
+  const revenue7d = charts.slice(-7).reduce((sum, d) => sum + d.revenue, 0);
+  const prev7d = charts.slice(-14, -7).reduce((sum, d) => sum + d.revenue, 0);
+  const trend = prev7d > 0 ? Math.round(((revenue7d - prev7d) / prev7d) * 100) : revenue7d > 0 ? 100 : 0;
+
+  // Holatlar taqsimoti (faqat ko‘rinadigan, 0 bo‘lsa ham badge qoladi)
+  const byStatus = (["pending", "paid", "processing", "completed", "cancelled"] as OrderStatus[])
+    .map((s) => ({ status: s, count: orders.filter((o) => o.status === s).length }))
+    .filter((x) => x.count > 0);
 
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold">Dashboard</h1>
+          <h1 className="text-2xl font-bold">Boshqaruv paneli</h1>
           <p className="text-sm text-slate-500">Do‘kon holati bir qarashda</p>
         </div>
         <button
@@ -60,13 +75,21 @@ export default function Dashboard({
 
       <SiteSwitch />
 
+      {/* Asosiy ko‘rsatkichlar */}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Stat
           icon={<Wallet className="size-5" />}
           tone="bg-emerald-50 text-emerald-600"
           label="Jami daromad"
-          value={`${formatPrice(stats.revenue_total)} so‘m`}
-          hint={`Oxirgi 30 kun: ${formatPrice(stats.revenue_30d)} so‘m`}
+          value={formatPrice(stats.revenue_total)}
+          hint={
+            <>
+              Oxirgi 7 kun: {formatPrice(revenue7d)} so‘m
+              <span className={`ml-1.5 font-semibold ${trend >= 0 ? "text-emerald-600" : "text-rose-600"}`}>
+                {trend >= 0 ? "↑" : "↓"} {Math.abs(trend)}%
+              </span>
+            </>
+          }
         />
         <Stat
           icon={<Receipt className="size-5" />}
@@ -91,35 +114,76 @@ export default function Dashboard({
         />
       </div>
 
-      {stats.orders_active > 0 && (
-        <button
-          onClick={onOpenOrders}
-          className="flex w-full items-center justify-between gap-3 rounded-2xl bg-brand-soft px-5 py-3 text-left text-sm text-brand ring-1 ring-brand/20 transition hover:ring-brand"
+      {/* Tezgah: grafik + holatlar */}
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
+        <Card
+          title="Sotuvlar (14 kun)"
+          action={
+            <span className="text-xs text-slate-400">
+              Jami: <b className="text-slate-600">{formatPrice(charts.reduce((s, d) => s + d.revenue, 0))} so‘m</b>
+            </span>
+          }
         >
-          <span>
-            <b>{stats.orders_active} ta</b> buyurtma yetkazilishini kutmoqda
-          </span>
-          <span className="font-semibold">Yetkazish →</span>
-        </button>
-      )}
+          <RevenueChart data={charts} />
+        </Card>
 
-      {stats.suggestions_new > 0 && (
-        <button
-          onClick={onOpenSuggestions}
-          className="flex w-full items-center justify-between gap-3 rounded-2xl bg-amber-50 px-5 py-3 text-left text-sm text-amber-800 ring-1 ring-amber-100 transition hover:ring-amber-300"
-        >
-          <span>
-            💡 <b>{stats.suggestions_new} ta</b> taklif javob kutmoqda
-          </span>
-          <span className="font-semibold">Javob berish →</span>
-        </button>
-      )}
+        <div className="space-y-6">
+          <Card title="Buyurtma holatlari">
+            {byStatus.length === 0 ? (
+              <p className="py-6 text-center text-sm text-slate-500">Hozircha buyurtmalar yo‘q.</p>
+            ) : (
+              <ul className="space-y-3">
+                {byStatus.map(({ status, count }) => {
+                  const total = orders.length || 1;
+                  const pct = Math.round((count / total) * 100);
+                  return (
+                    <li key={status} className="flex items-center gap-3">
+                      <StatusDot status={status} />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-baseline justify-between gap-2 text-sm">
+                          <span className="truncate font-medium">{statusMeta[status].label}</span>
+                          <span className="font-semibold">{count}</span>
+                        </div>
+                        <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-slate-100">
+                          <div className={`h-full rounded-full ${statusMeta[status].dot}`} style={{ width: `${pct}%` }} />
+                        </div>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </Card>
 
-      {stats.topups_pending > 0 && (
-        <p className="rounded-2xl bg-amber-50 px-5 py-3 text-sm text-amber-800 ring-1 ring-amber-100">
-          <b>{stats.topups_pending} ta</b> hisob to‘ldirish so‘rovi tasdiq kutmoqda — ular Telegram bot orqali tasdiqlanadi.
-        </p>
-      )}
+          <Card title="Juda kerakli">
+            <ul className="space-y-3 text-sm">
+              <Need
+                icon={<Clock className="size-4 text-sky-600" />}
+                tone="bg-sky-50"
+                label="Yetkazilishini kutmoqda"
+                count={stats.orders_active}
+                onClick={onOpenOrders}
+              />
+              <Need
+                icon={<CheckCircle className="size-4 text-amber-600" />}
+                tone="bg-amber-50"
+                label="Taklif javob kutmoqda"
+                count={stats.suggestions_new}
+                onClick={onOpenSuggestions}
+              />
+              <li className="flex items-center gap-3 rounded-2xl bg-brand-soft px-4 py-3">
+                <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-white/70">
+                  <Wallet className="size-4 text-brand" />
+                </span>
+                <span className="flex-1 font-medium">To‘lovlar tasdiqlash</span>
+                <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${stats.topups_pending ? "bg-amber-500 text-white" : "bg-slate-200/60 text-slate-500"}`}>
+                  {stats.topups_pending}
+                </span>
+              </li>
+            </ul>
+          </Card>
+        </div>
+      </div>
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
         <Card
@@ -195,14 +259,32 @@ export default function Dashboard({
   );
 }
 
-function Stat({ icon, tone, label, value, hint }: { icon: ReactNode; tone: string; label: string; value: ReactNode; hint: string }) {
+function StatusDot({ status }: { status: OrderStatus }) {
+  return <span className={`size-2.5 shrink-0 rounded-full ${statusMeta[status].dot}`} />;
+}
+
+function Need({ icon, tone, label, count, onClick }: { icon: ReactNode; tone: string; label: string; count: number; onClick: () => void }) {
+  return (
+    <li>
+      <button onClick={onClick} className="flex w-full items-center gap-3 rounded-2xl bg-white px-4 py-3 ring-1 ring-slate-100 transition hover:ring-brand/40">
+        <span className={`grid size-8 shrink-0 place-items-center rounded-xl ${tone}`}>{icon}</span>
+        <span className="flex-1 text-left font-medium">{label}</span>
+        <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${count ? "bg-brand text-white" : "bg-slate-200/60 text-slate-500"}`}>{count}</span>
+      </button>
+    </li>
+  );
+}
+
+function Stat({ icon, tone, label, value, hint }: { icon: ReactNode; tone: string; label: string; value: ReactNode; hint: ReactNode }) {
   return (
     <div className="rounded-3xl bg-white p-5 shadow-sm ring-1 ring-slate-100">
       <div className="flex items-center gap-3">
         <span className={`grid size-10 place-items-center rounded-xl ${tone}`}>{icon}</span>
         <span className="text-sm font-medium text-slate-500">{label}</span>
       </div>
-      <p className="mt-3 text-2xl font-extrabold tracking-tight">{value}</p>
+      <p className="mt-3 text-2xl font-bold tracking-tight">
+        {value} {label === "Jami daromad" && <span className="text-base font-semibold text-slate-400">so‘m</span>}
+      </p>
       <p className="mt-1 text-xs text-slate-500">{hint}</p>
     </div>
   );

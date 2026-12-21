@@ -6,6 +6,7 @@ import Linkify from "../components/Linkify";
 import { api, formatDate, statusMeta, type AdminOrder, type OrderStatus } from "../lib/api";
 import { durationText, formatPrice } from "../mahsulotlar/catalog-data";
 import { ErrorText } from "../profil/ui";
+import { useDialog } from "../components/Dialogs";
 
 const PAGE = 50;
 
@@ -167,12 +168,26 @@ function DeliverDialog({ order, onClose, onSaved }: { order: AdminOrder; onClose
     return () => document.removeEventListener("keydown", onKey);
   }, [busy, onClose]);
 
+  const { confirm, toast } = useDialog();
   const save = async (status: OrderStatus) => {
     if (status === "completed" && !delivery.trim()) {
       setError("Mijozga beriladigan ma’lumotni yozing (masalan: Email | Parol)");
       return;
     }
-    if (status === "cancelled" && !confirm(`${order.number} bekor qilinsinmi? ${formatPrice(order.price)} so‘m mijoz hisobiga qaytariladi.`)) {
+    if (
+      status === "cancelled" &&
+      !(await confirm({
+        title: `${order.number} bekor qilinsinmi?`,
+        message: (
+          <>
+            <b>{formatPrice(order.price)} so‘m</b> mijoz hisobiga qaytariladi.
+          </>
+        ),
+        confirmText: "Ha, bekor qilish",
+        cancelText: "Yo‘q",
+        tone: "warning",
+      }))
+    ) {
       return;
     }
     setBusy(true);
@@ -183,6 +198,7 @@ function DeliverDialog({ order, onClose, onSaved }: { order: AdminOrder; onClose
         json: { status, note: note.trim() || null, delivery_info: delivery.trim() || null },
       });
       onSaved({ ...order, ...updated });
+      toast(`${order.number}: «${statusMeta[status].label}»`);
     } catch (e) {
       setError((e as Error).message);
       setBusy(false);

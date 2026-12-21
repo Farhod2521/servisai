@@ -5,6 +5,7 @@ import { Close, Trash } from "../components/icons";
 import { api, formatDate, type AdminProduct, type DeliveryItem } from "../lib/api";
 import { invalidateProducts } from "../lib/products";
 import { ErrorText } from "../profil/ui";
+import { useDialog } from "../components/Dialogs";
 
 /** Avtomatik mahsulotning havola/kodlar ro‘yxati: qo‘shish, berilmaganlarni o‘chirish, kimga berilganini ko‘rish */
 export default function DeliveryItemsDialog({
@@ -62,12 +63,20 @@ export default function DeliveryItemsDialog({
     }
   };
 
+  const { confirm, toast } = useDialog();
   const remove = async (item: DeliveryItem) => {
-    if (!confirm(`Bu element o‘chirilsinmi?\n\n${item.content}`)) return;
+    const ok = await confirm({
+      title: "Element o‘chirilsinmi?",
+      message: <code className="mt-1 block max-h-32 overflow-auto whitespace-pre-wrap break-all rounded-xl bg-slate-50 p-3 text-xs text-slate-700">{item.content}</code>,
+      confirmText: "Ha, o‘chirish",
+      tone: "danger",
+    });
+    if (!ok) return;
     setError(null);
     try {
       await api(`/admin/products/${product.id}/items/${item.id}`, { method: "DELETE" });
       setItems((list) => list?.filter((x) => x.id !== item.id) ?? null);
+      toast("Element o‘chirildi");
       onStockChange(Math.max(0, (product.stock ?? 1) - 1));
       invalidateProducts();
     } catch (e) {

@@ -5,6 +5,7 @@ import { AnnouncementCard } from "../components/AnnouncementPopup";
 import { Close, Megaphone, Pencil, Plus, Trash } from "../components/icons";
 import { api, formatDate, type Announcement, type Reward } from "../lib/api";
 import { ErrorText } from "../profil/ui";
+import { useDialog } from "../components/Dialogs";
 
 export default function AnnouncementsAdmin() {
   const [items, setItems] = useState<Announcement[] | null>(null);
@@ -32,11 +33,19 @@ export default function AnnouncementsAdmin() {
     }
   };
 
+  const { confirm, toast } = useDialog();
   const remove = async (a: Announcement) => {
-    if (!confirm(`“${a.title}” e’loni o‘chirilsinmi?`)) return;
+    const ok = await confirm({
+      title: "E’lon o‘chirilsinmi?",
+      message: <>«<b>{a.title}</b>» e’loni butunlay o‘chiriladi.</>,
+      confirmText: "Ha, o‘chirish",
+      tone: "danger",
+    });
+    if (!ok) return;
     try {
       await api(`/admin/announcements/${a.id}`, { method: "DELETE" });
       setItems((list) => list?.filter((x) => x.id !== a.id) ?? null);
+      toast("E’lon o‘chirildi");
     } catch (e) {
       setError((e as Error).message);
     }

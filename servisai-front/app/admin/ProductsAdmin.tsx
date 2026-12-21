@@ -19,6 +19,7 @@ function StockPill({ stock }: { stock: number | null }) {
 import { ErrorText } from "../profil/ui";
 import DeliveryItemsDialog from "./DeliveryItemsDialog";
 import ProductForm from "./ProductForm";
+import { useDialog } from "../components/Dialogs";
 
 export default function ProductsAdmin({ startWithNew, onNewHandled }: { startWithNew: boolean; onNewHandled: () => void }) {
   const [products, setProducts] = useState<AdminProduct[] | null>(null);
@@ -59,6 +60,7 @@ export default function ProductsAdmin({ startWithNew, onNewHandled }: { startWit
     setError(null);
     try {
       saved(await api<AdminProduct>(`/admin/products/${p.id}`, { method: "PATCH", json: { is_active: !p.is_active } }));
+      toast(p.is_active ? `«${p.name}» saytdan yashirildi` : `«${p.name}» saytda ko‘rsatildi`, "info");
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -66,15 +68,28 @@ export default function ProductsAdmin({ startWithNew, onNewHandled }: { startWit
     }
   };
 
+  const { confirm, toast } = useDialog();
   const remove = async (p: AdminProduct) => {
-    if (!confirm(`“${p.name}” mahsuloti butunlay o‘chirilsinmi?\n\nBuyurtmalar tarixi saqlanib qoladi. Vaqtincha yashirish uchun ko‘z tugmasidan foydalaning.`)) {
-      return;
-    }
+    const ok = await confirm({
+      title: "Mahsulot o‘chirilsinmi?",
+      message: (
+        <>
+          «<b className="text-slate-800">{p.name}</b>» butunlay o‘chiriladi. Buyurtmalar tarixi saqlanib qoladi.
+          <span className="mt-3 flex gap-2 rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-800">
+            💡 Vaqtincha yashirish uchun ko‘z tugmasidan foydalaning.
+          </span>
+        </>
+      ),
+      confirmText: "Ha, o‘chirish",
+      tone: "danger",
+    });
+    if (!ok) return;
     setBusyId(p.id);
     setError(null);
     try {
       await api(`/admin/products/${p.id}`, { method: "DELETE" });
       setProducts((list) => list?.filter((x) => x.id !== p.id) ?? null);
+      toast(`«${p.name}» o‘chirildi`);
       invalidateProducts();
     } catch (e) {
       setError((e as Error).message);
@@ -162,10 +177,7 @@ export default function ProductsAdmin({ startWithNew, onNewHandled }: { startWit
                 </div>
 
                 <div className="flex items-center justify-between gap-4 sm:justify-end">
-                  <div className="text-right">
-                    <p className="whitespace-nowrap font-bold">{formatPrice(p.price)} so‘m</p>
-                    {p.old_price && <p className="text-xs text-slate-400 line-through">{formatPrice(p.old_price)} so‘m</p>}
-                  </div>
+                  <PriceEditor product={p} onSaved={saved} onError={setError} />
                   <div className="flex gap-1">
                     {p.delivery_mode === "auto" && (
                       <button
@@ -253,5 +265,107 @@ function IconButton({
     >
       {children}
     </button>
+  );
+}
+
+/** Narxni ro‘yxatning o‘zida tahrirlash: bosing → yozing → Enter (yoki tashqariga bosing). Esc — bekor qilish. */
+function PriceEditor({
+  product: p,
+  onSaved,
+  onError,
+}: {
+  product: AdminProduct;
+  onSaved: (p: AdminProduct) => void;
+  onError: (msg: string | null) => void;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [value, setValue] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [flash, setFlash] = useState(false);
+  const { toast } = useDialog();
+
+  const start = () => {
+    setValue(String(p.price));
+    setEditing(true);
+  };
+
+  const save = async () => {
+    const price = Number(value.replace(/\D/g, ""));
+    if (!price || price === p.price) {
+      setEditing(false);
+      return;
+    }
+    setBusy(true);
+    onError(null);
+    try {
+      // Eski (chizilgan) narx yangi narxdan katta bo‘lmasa, u olib tashlanadi
+      const json: Record<string, number | null> = { price };
+      if (p.old_price && p.old_price <= price) json.old_price = null;
+      const updated = await api<AdminProduct>(`/admin/products/${p.id}`, { method: "PATCH", json });
+      onSaved(updated);
+      toast(
+        <>
+          «{p.name}»: <s className="whitespace-nowrap text-slate-400">{formatPrice(p.price)}</s> → <b className="whitespace-nowrap">{formatPrice(updated.price)} so‘m</b>
+        </>,
+      );
+      setEditing(false);
+      setFlash(true);
+      setTimeout(() => setFlash(false), 1500);
+    } catch (e) {
+      onError(`${p.name}: ${(e as Error).message}`);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const cost = p.supplier_price;
+  const shown = editing ? Number(value.replace(/\D/g, "")) || 0 : p.price;
+  const profit = cost != null ? shown - cost : null;
+
+  return (
+    <div className="min-w-36 text-right">
+      {editing ? (
+        <div className="flex items-center justify-end gap-1">
+          <input
+            autoFocus
+            inputMode="numeric"
+            value={value ? formatPrice(Number(value.replace(/\D/g, "")) || 0) : ""}
+            onChange={(e) => setValue(e.target.value.replace(/\D/g, ""))}
+            onFocus={(e) => e.target.select()}
+            onBlur={save}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") e.currentTarget.blur();
+              if (e.key === "Escape") setEditing(false);
+            }}
+            disabled={busy}
+            className="h-9 w-32 rounded-lg border border-brand bg-white px-2.5 text-right text-sm font-bold outline-none ring-4 ring-brand/10 disabled:opacity-60"
+          />
+          <span className="text-xs text-slate-500">so‘m</span>
+        </div>
+      ) : (
+        <button
+          type="button"
+          onClick={start}
+          title="Narxni o‘zgartirish uchun bosing"
+          className={`group inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-2 py-1 font-bold transition hover:bg-brand-soft hover:text-brand ${
+            flash ? "bg-emerald-50 text-emerald-700" : ""
+          }`}
+        >
+          {flash ? "✓ " : ""}
+          {formatPrice(p.price)} so‘m
+          <Pencil className="size-3.5 text-slate-300 transition group-hover:text-brand" />
+        </button>
+      )}
+      {!editing && p.old_price && <p className="px-2 text-xs text-slate-400 line-through">{formatPrice(p.old_price)} so‘m</p>}
+      {cost != null && (
+        <p className="px-2 text-[11px] text-slate-400">
+          Tannarx {formatPrice(cost)} ·{" "}
+          <span className={profit != null && profit < 0 ? "font-semibold text-rose-600" : "font-semibold text-emerald-600"}>
+            {profit != null && profit >= 0 ? "+" : ""}
+            {formatPrice(profit ?? 0)}
+          </span>
+        </p>
+      )}
+    </div>
   );
 }

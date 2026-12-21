@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { SITE_STATUS_EVENT } from "../components/MaintenanceGate";
 import { Power } from "../components/icons";
 import { api } from "../lib/api";
+import { useDialog } from "../components/Dialogs";
 
 type SiteStatus = { maintenance: boolean };
 
@@ -19,15 +20,26 @@ export default function SiteSwitch() {
       .catch((e: Error) => setError(e.message));
   }, []);
 
+  const { confirm, toast } = useDialog();
   const toggle = async () => {
     if (on === null) return;
-    if (on && !confirm("Saytni o‘chirasizmi? Barcha sahifalar o‘rniga «Profilaktika ishlari olib borilmoqda» chiqadi.")) return;
+    if (
+      on &&
+      !(await confirm({
+        title: "Saytni o‘chirasizmi?",
+        message: "Barcha sahifalar o‘rniga «Profilaktika ishlari olib borilmoqda» chiqadi, buyurtmalar to‘xtatiladi. Admin panel ochiq qoladi.",
+        confirmText: "Ha, o‘chirish",
+        tone: "danger",
+      }))
+    )
+      return;
     setBusy(true);
     setError(null);
     try {
       const s = await api<SiteStatus>("/admin/site/maintenance", { method: "PUT", json: { maintenance: on } });
       setOn(!s.maintenance);
       window.dispatchEvent(new CustomEvent(SITE_STATUS_EVENT, { detail: s.maintenance }));
+      toast(s.maintenance ? "Sayt o‘chirildi — profilaktika rejimi" : "Sayt qayta yoqildi ✨", s.maintenance ? "info" : "success");
     } catch (e) {
       setError((e as Error).message);
     } finally {

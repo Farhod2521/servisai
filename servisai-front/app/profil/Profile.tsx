@@ -23,6 +23,7 @@ import { Card, Empty, ErrorText } from "./ui";
 import ReferralTab from "./ReferralTab";
 import WalletTab from "./WalletTab";
 import Linkify from "../components/Linkify";
+import { useDialog } from "../components/Dialogs";
 
 const tabs = [
   { id: "profil", label: "Profil", icon: UserIcon },
@@ -439,13 +440,22 @@ function OrderRow({
     return () => clearInterval(timer);
   }, [open, unfinished, order.id, order.status, onChange]);
 
+  const { confirm, toast } = useDialog();
   const cancel = async () => {
-    if (!confirm(`${order.number} buyurtmasini bekor qilasizmi?`)) return;
+    const ok = await confirm({
+      title: `${order.number} bekor qilinsinmi?`,
+      message: "Hisobdan to‘langan bo‘lsa, pul balansingizga qaytariladi.",
+      confirmText: "Ha, bekor qilish",
+      cancelText: "Yo‘q",
+      tone: "warning",
+    });
+    if (!ok) return;
     setCancelling(true);
     try {
       const d = await api<OrderDetail>(`/orders/${order.id}/cancel`, { method: "POST" });
       setDetail(d);
       onChange(d);
+      toast("Buyurtma bekor qilindi");
     } catch (e) {
       setError((e as Error).message);
     } finally {

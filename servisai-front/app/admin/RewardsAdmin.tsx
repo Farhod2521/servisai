@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Close, Gift, Pencil, Plus, Send, Trash, Users } from "../components/icons";
 import { api, formatDate, statusMeta, type AdminProduct, type Reward, type RewardGrant, type TopReferrer } from "../lib/api";
 import { ErrorText } from "../profil/ui";
+import { useDialog } from "../components/Dialogs";
 
 export default function RewardsAdmin() {
   const [rewards, setRewards] = useState<Reward[] | null>(null);
@@ -43,11 +44,23 @@ export default function RewardsAdmin() {
     }
   };
 
+  const { confirm, toast } = useDialog();
   const remove = async (r: Reward) => {
-    if (!confirm(`“${r.title}” sovg‘asi o‘chirilsinmi?\nAvval berilgan sovg‘alar (buyurtmalar) saqlanib qoladi.`)) return;
+    const ok = await confirm({
+      title: "Sovg‘a o‘chirilsinmi?",
+      message: (
+        <>
+          «<b>{r.title}</b>» o‘chiriladi. Avval berilgan sovg‘alar (buyurtmalar) saqlanib qoladi.
+        </>
+      ),
+      confirmText: "Ha, o‘chirish",
+      tone: "danger",
+    });
+    if (!ok) return;
     try {
       await api(`/admin/rewards/${r.id}`, { method: "DELETE" });
       setRewards((list) => list?.filter((x) => x.id !== r.id) ?? null);
+      toast("Sovg‘a o‘chirildi");
     } catch (e) {
       setError((e as Error).message);
     }

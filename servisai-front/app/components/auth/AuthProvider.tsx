@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { api, ApiError, refStore, tokenStore, type User } from "../../lib/api";
 import LoginModal from "./LoginModal";
+import DialogProvider from "../Dialogs";
 import MaintenanceGate from "../MaintenanceGate";
 
 type LoginOptions = {
@@ -91,9 +92,11 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
 
   return (
     <AuthContext.Provider value={value}>
-      <MaintenanceGate user={user} onLogin={() => setLogin({})}>
-        {children}
-      </MaintenanceGate>
+      <DialogProvider>
+        <MaintenanceGate user={user} onLogin={() => setLogin({})}>
+          {children}
+        </MaintenanceGate>
+      </DialogProvider>
       {login && (
         <LoginModal
           link={login.link}

@@ -58,39 +58,50 @@ def topup_keyboard(topup_id: int) -> dict:
 
 
 async def send_topup_to_admin(topup: TopUp, user: User, file_name: str, content: bytes, content_type: str) -> bool:
-    """Chekni admin chatiga tugmalar bilan yuboradi. Muvaffaqiyatli bo‘lsa True."""
-    if not settings.telegram_bot_token or not settings.telegram_admin_chat_id:
+    """Chekni har bir admin chatiga tugmalar bilan yuboradi. Kamida bittasiga yetsa True."""
+    if not settings.telegram_bot_token or not settings.admin_chat_ids:
         return False
     is_photo = content_type in ("image/jpeg", "image/png", "image/webp")
     method, field = ("sendPhoto", "photo") if is_photo else ("sendDocument", "document")
     url = f"https://api.telegram.org/bot{settings.telegram_bot_token}/{method}"
-    data = {
-        "chat_id": settings.telegram_admin_chat_id,
-        "caption": topup_caption(topup, user),
-        "parse_mode": "HTML",
-        "reply_markup": json.dumps(topup_keyboard(topup.id)),
-    }
-    try:
-        async with httpx.AsyncClient(timeout=30) as client:
-            res = await client.post(url, data=data, files={field: (file_name, content, content_type)})
-        if not res.json().get("ok"):
-            log.warning("Chekni yuborib bo‘lmadi: %s", res.text)
-            return False
-        return True
-    except (httpx.HTTPError, ValueError):
-        log.warning("Chekni yuborib bo‘lmadi", exc_info=True)
-        return False
+    delivered = False
+    async with httpx.AsyncClient(timeout=30) as client:
+        for chat_id in settings.admin_chat_ids:
+            data = {
+                "chat_id": chat_id,
+                "caption": topup_caption(topup, user),
+                "parse_mode": "HTML",
+                "reply_markup": json.dumps(topup_keyboard(topup.id)),
+            }
+            try:
+                res = await client.post(url, data=data, files={field: (file_name, content, content_type)})
+                if res.json().get("ok"):
+                    delivered = True
+                else:
+                    log.warning("Chekni %s ga yuborib bo‘lmadi: %s", chat_id, res.text)
+            except (httpx.HTTPError, ValueError):
+                log.warning("Chekni yuborib bo‘lmadi", exc_info=True)
+    return delivered
 
 
-async def send_message(chat_id: int | str, text: str) -> None:
+async def send_message(chat_id: int | str, text: str, reply_markup: dict | None = None) -> None:
     if not settings.telegram_bot_token or not chat_id:
         return
     url = f"https://api.telegram.org/bot{settings.telegram_bot_token}/sendMessage"
+    body = {"chat_id": chat_id, "text": text, "parse_mode": "HTML", "disable_web_page_preview": True}
+    if reply_markup:
+        body["reply_markup"] = reply_markup
     try:
         async with httpx.AsyncClient(timeout=10) as client:
-            await client.post(url, json={"chat_id": chat_id, "text": text, "parse_mode": "HTML"})
+            await client.post(url, json=body)
     except httpx.HTTPError:
         log.warning("Telegramga xabar yuborib bo‘lmadi", exc_info=True)
+
+
+async def send_admins(text: str, reply_markup: dict | None = None) -> None:
+    """Har bir admin chatiga (TELEGRAM_ADMIN_CHAT_ID va ADMIN_TELEGRAM_IDS)."""
+    for chat_id in settings.admin_chat_ids:
+        await send_message(chat_id, text, reply_markup)
 
 
 def _delivery_block(order: Order) -> str:
@@ -118,9 +129,14 @@ async def notify_order_created(order: Order, user: User, delivery_time: str, *, 
             )
         await send_message(user.telegram_id, text)
     paid = "\n💳 Hisobdan to‘landi" if order.paid_from_balance else ""
-    state = "\n✅ Avtomatik yetkazildi" if done else "\n⚙️ Raqam berildi, kirish kodi avtomatik kutilmoqda" if order.supplier_ref and order.supplier_ref.startswith("mn:") else "\n⏳ Yetkazib berish kerak (admin panel → Buyurtmalar)"
-    await send_message(
-        settings.telegram_admin_chat_id, f"🆕 Yangi buyurtma\n\n{summary}{paid}{state}\nMijoz: {user_contact(user)}"
+    state = (
+        "\n✅ Avtomatik yetkazildi" if done
+        else "\n⚙️ Raqam berildi, kirish kodi avtomatik kutilmoqda" if order.supplier_ref and order.supplier_ref.startswith("mn:")
+        else "\n⚙️ Avtomatik bajarilmoqda (API)" if order.supplier_ref or order.customer_input is not None
+        else "\n⏳ Yetkazib berish kerak (admin panel → Buyurtmalar)"
+    )
+    await send_admins(
+        f"🆕 Yangi buyurtma\n\n{summary}{paid}{state}\nMijoz: {user_contact(user)}"
     )
 
 

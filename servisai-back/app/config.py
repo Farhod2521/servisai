@@ -47,6 +47,15 @@ class Settings(BaseSettings):
     # Kuniga 5000 so‘rov chegarasi bor, shuning uchun katalog siyrakroq yangilanadi
     moonum_sync_seconds: int = 600
 
+    # Fragment (fragment.com) — Telegram Stars va Premium, to'lov TON hamyondan. Bo'sh bo'lsa — o'chiq.
+    fragment_api_key: str = ""
+    fragment_cookies: str = ""
+    fragment_seed: str = ""
+    fragment_wallet_version: str = "V5R1"
+    fragment_api_provider: str = "tonapi"
+    fragment_mnemonic_type: str = ""
+    fragment_sync_seconds: int = 300
+
     admin_emails: str = ""
     admin_telegram_ids: str = ""
 
@@ -66,6 +75,12 @@ class Settings(BaseSettings):
     @cached_property
     def admin_telegram_id_list(self) -> set[int]:
         return {int(i) for i in _split(self.admin_telegram_ids)}
+
+    @cached_property
+    def admin_chat_ids(self) -> list[str]:
+        """Xabar boradigan admin chatlari: TELEGRAM_ADMIN_CHAT_ID (vergul bilan bir nechta) + ADMIN_TELEGRAM_IDS."""
+        ids = _split(self.telegram_admin_chat_id) + [str(i) for i in sorted(self.admin_telegram_id_list)]
+        return list(dict.fromkeys(ids))
 
 
 settings = Settings()

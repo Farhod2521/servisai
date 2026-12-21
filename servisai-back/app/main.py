@@ -15,7 +15,7 @@ from .config import settings
 from .logos import PUBLIC_FOLDERS, media_dir
 from .routers import admin, announcements, auth, orders, products, referrals, suggestions, supplier, users, wallet
 from .supplier import client as supplier_client
-from .supplier import moonum
+from .supplier import fragment, moonum
 from .supplier.sync import run_forever as supplier_sync_forever
 
 
@@ -31,6 +31,9 @@ async def lifespan(_: FastAPI):
     else:
         # Kalit olib tashlangan — oldin qo‘shilgan raqamlar saytda qolib, sotilib ketmasin
         await moonum.hide_all()
+    if fragment.enabled():
+        tasks.append(asyncio.create_task(fragment.run_sync(settings.fragment_sync_seconds)))
+        tasks.append(asyncio.create_task(fragment.run_worker()))
     yield
     for task in tasks:
         task.cancel()

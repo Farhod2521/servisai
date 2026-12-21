@@ -51,6 +51,7 @@ export default function ProductDetail({ id, children }: { id: string; children: 
   const sameBrand = (o: (typeof rest)[number]) => p.brand !== null && o.brand === p.brand;
   const others = [...rest.filter(sameBrand), ...rest.filter((o) => !sameBrand(o))].slice(0, OTHERS_SHOWN).map(toCatalogProduct);
   const isNumber = p.source === "moonum";
+  const isFragment = p.source === "fragment";
   const soldOut = isSoldOut(p);
   const stock = stockLabel(p);
 
@@ -162,8 +163,8 @@ export default function ProductDetail({ id, children }: { id: string; children: 
 
             <ul className="order-3 grid gap-3 sm:grid-cols-3">
               {[
-                { icon: Bolt, tone: "bg-violet-50 text-violet-500", title: "Tez faollashtirish", text: isNumber ? "Raqam va kod avtomatik beriladi" : "To‘lovdan so‘ng operator tezda faollashtiradi" },
-                { icon: Shield, tone: "bg-emerald-50 text-emerald-500", title: "100% ishonchli", text: isNumber ? "Raqam berilmasa pul hisobingizga qaytadi" : "Muammo bo‘lsa pul hisobingizga qaytadi" },
+                { icon: Bolt, tone: "bg-violet-50 text-violet-500", title: "Tez faollashtirish", text: isNumber ? "Raqam va kod avtomatik beriladi" : isFragment ? "Bir necha soniyada avtomatik yuboriladi" : "To‘lovdan so‘ng operator tezda faollashtiradi" },
+                { icon: Shield, tone: "bg-emerald-50 text-emerald-500", title: "100% ishonchli", text: isNumber ? "Raqam berilmasa pul hisobingizga qaytadi" : isFragment ? "Rasmiy Fragment orqali; yuborilmasa pul qaytadi" : "Muammo bo‘lsa pul hisobingizga qaytadi" },
                 { icon: Headset, tone: "bg-sky-50 text-sky-500", title: "24/7 yordam", text: "Savollaringizga istalgan vaqtda javob" },
               ].map(({ icon: Icon, tone, title, text }) => (
                 <li key={title} className="flex gap-3 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-100">
@@ -199,7 +200,7 @@ export default function ProductDetail({ id, children }: { id: string; children: 
 
               <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-5">
                 <div>
-                  <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">{isNumber ? "Miqdori" : "Obuna muddati"}</p>
+                  <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">{isNumber || isFragment ? "Miqdori" : "Obuna muddati"}</p>
                   <div className="mt-2 flex flex-wrap gap-2">
                     {p.durations.map((d) => (
                       <span key={d} className="rounded-xl bg-brand-soft px-4 py-2 text-sm font-semibold text-brand ring-2 ring-brand">

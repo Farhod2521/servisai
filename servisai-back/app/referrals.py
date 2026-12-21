@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from .config import settings
 from .models import Order, OrderStatus, ReferralReward, RewardGrant, User
-from .notify import send_message, user_contact
+from .notify import send_message, user_contact, send_admins
 from .shop import place_order
 
 # Adashtiriladigan belgilarsiz (O/0, I/1)
@@ -131,8 +131,7 @@ async def notify_grants(referrer: User, grants: list[tuple[ReferralReward, Order
                 text += f"\n\n⏳ Yetkazib berish vaqti: {html.escape(reward.product.delivery_time)}. Tayyor bo‘lgach shu yerga yuboramiz."
             await send_message(referrer.telegram_id, text)
         done = order.status == OrderStatus.completed
-        await send_message(
-            settings.telegram_admin_chat_id,
+        await send_admins(
             f"🎁 Sovg‘a berildi: {html.escape(reward.title)}\n<b>{order.number}</b> — {html.escape(order.product_name)}\n"
             f"Mijoz: {user_contact(referrer)}\n" + ("✅ Avtomatik yetkazildi" if done else "⏳ Yetkazib berish kerak (admin panel → Buyurtmalar)"),
         )

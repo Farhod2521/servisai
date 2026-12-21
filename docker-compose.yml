@@ -42,6 +42,9 @@ services:
       # Migratsiyalarni backend konteyneri bajaradi
       RUN_MIGRATIONS: "0"
     command: ["python", "-m", "app.bot"]
+    volumes:
+      # Botda yuborilgan cheklar ham saqlanadi (admin «⏳ To'lovlar» da ko'radi)
+      - media:/app/media
     depends_on:
       backend:
         condition: service_started

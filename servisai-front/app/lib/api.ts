@@ -117,11 +117,11 @@ export type Product = {
   /** "Muhim ma’lumot": qoidalar, kafolat shartlari */
   notes: string;
   /** own — admin qo‘shgan; canboso, moonum (Telegram raqamlari) — ta’minotchidan avtomatik */
-  source: "own" | "canboso" | "moonum";
+  source: "own" | "canboso" | "moonum" | "fragment";
   /** Katalogdagi brend guruhi ("ChatGPT", "Claude"...) */
   brand: string | null;
   /** Xaridda so‘raladi: email (emailga taklif) yoki accounts (o‘z akkauntingizni yangilash) */
-  needs_input: "email" | "accounts" | null;
+  needs_input: "email" | "accounts" | "username" | null;
   /** Bir martada faqat shuncha dona olinadi */
   fixed_quantity: number | null;
 };

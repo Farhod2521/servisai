@@ -9,6 +9,7 @@ from datetime import datetime, timezone
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from . import app_settings
 from .models import DeliveryItem, Order, OrderEvent, OrderStatus, Product, TransactionType, User
 from .notify import format_price
 from .stock import take
@@ -16,6 +17,7 @@ from .wallet import InsufficientFunds, change_balance
 
 
 _EMAIL = re.compile(r"^[^@\s]{1,64}@[^@\s]{1,190}\.[^@\s]{2,}$")
+_USERNAME = re.compile(r"^[A-Za-z][A-Za-z0-9_]{3,31}$")
 
 
 class ShopError(Exception):
@@ -35,6 +37,11 @@ def clean_customer_input(product: Product, quantity: int, value: str | None) -> 
     if fixed and quantity != fixed:
         raise ShopError(422, f"Bu mahsulotdan bir martada faqat {fixed} ta olish mumkin")
     need = product.needs_input
+    if need == "username":
+        username = (value or "").strip().split("/")[-1].lstrip("@")
+        if not _USERNAME.match(username):
+            raise ShopError(422, "Qabul qiluvchining Telegram @username ini to‘g‘ri kiriting")
+        return username
     if need == "email":
         email = (value or "").strip()
         if not _EMAIL.match(email):
@@ -69,6 +76,8 @@ async def place_order(
     gift = gift_note is not None
     if not product.is_active and not gift:
         raise ShopError(404, "Mahsulot topilmadi")
+    if product.source != "own" and not gift and not await app_settings.enabled(product.source):
+        raise ShopError(409, "Bu bo‘lim vaqtincha yopiq. Birozdan keyin urinib ko‘ring")
     duration = duration or product.durations[0]
     if duration not in product.durations:
         raise ShopError(422, "Bu muddat mavjud emas")

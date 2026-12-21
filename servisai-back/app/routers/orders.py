@@ -16,6 +16,7 @@ from ..schemas import (
 from ..shop import ShopError, place_order
 from ..stock import give_back, was_auto_delivered
 from ..supplier import moonum
+from ..supplier import fragment
 from ..supplier.fulfill import fulfill
 from ..wallet import change_balance
 
@@ -39,6 +40,11 @@ async def create_order(data: OrderCreate, user: CurrentUser, session: SessionDep
     if product is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Mahsulot topilmadi")
     delivery_time, source = product.delivery_time, product.source
+    if source == fragment.SOURCE and product.is_active:
+        # Stars/Premium: @username Fragment'da bor-yo'qligi pul yechilishidan OLDIN tekshiriladi
+        _, error = await fragment.check_recipient(product, data.customer_input or "")
+        if error:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, error)
     try:
         order = await place_order(
             session,

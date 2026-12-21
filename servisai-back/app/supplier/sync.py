@@ -15,7 +15,7 @@ import httpx
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from .. import brand_logos
+from .. import app_settings, brand_logos
 from ..database import SessionLocal
 from ..logos import media_dir
 from ..models import Product
@@ -107,6 +107,7 @@ async def sync(session: AsyncSession) -> SyncResult:
         result.errors.append("Ta’minotchi bo‘sh ro‘yxat qaytardi — hech narsa o‘zgartirilmadi")
         return result
     rate = await client.usd_rate()
+    markup = await app_settings.get_float("markup:canboso")
 
     existing = {p.external_id: p for p in await session.scalars(select(Product).where(Product.source == "canboso"))}
     logos: dict[str, str | None] = {}
@@ -124,7 +125,7 @@ async def sync(session: AsyncSession) -> SyncResult:
             continue
         seen.add(it["external_id"])
 
-        cost, price = client.sell_price_uzs(it["usd"], rate, it["name"], it["brand"], it["warranty"])
+        cost, price = client.sell_price_uzs(it["usd"], rate, it["name"], it["brand"], it["warranty"], markup)
         n, unit = duration_of(it["clean"])
         if it["brand"] not in logos:
             logos[it["brand"]] = await brand_logo(it["brand"], it["logo"])
@@ -178,7 +179,7 @@ async def sync(session: AsyncSession) -> SyncResult:
             product.logo_url = logos[it["brand"]]
             result.updated += 1
         changed = False
-        for attr, value in fields.items():
+        for attr, value in client.apply_lock(product, fields).items():
             if getattr(product, attr) != value:
                 setattr(product, attr, value)
                 changed = True

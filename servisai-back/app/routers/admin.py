@@ -279,8 +279,11 @@ async def update_product(product_id: str, data: ProductUpdate, _: AdminUser, ses
     product = await _get(session, product_id)
     changes = data.model_dump(exclude_unset=True)
     if product.source != "own":
-        # Nom, narx, soni va boshqalar har sinxronlashda ta’minotchidan yangilanadi — faqat saytdagi ko‘rinishi o‘zgaradi
-        changes = {k: v for k, v in changes.items() if k in SUPPLIER_EDITABLE}
+        # Nom, soni va boshqalar har sinxronlashda ta’minotchidan yangilanadi — faqat ko‘rinishi va narxi o‘zgaradi.
+        # Qo‘lda qo‘yilgan narx qulflanadi (🔒): sinxronlash unga tegmaydi
+        if changes.get("price") is not None and changes["price"] != product.price:
+            product.supplier_meta = {**(product.supplier_meta or {}), "price_locked": True}
+        changes = {k: v for k, v in changes.items() if k in SUPPLIER_EDITABLE or k == "price"}
     # badge va old_price ni null qilib olib tashlash mumkin, qolganlari majburiy
     for field in (
         "name", "price", "durations", "category", "features", "sort_order", "is_active", "description",

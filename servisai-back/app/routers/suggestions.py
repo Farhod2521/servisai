@@ -9,7 +9,7 @@ from sqlalchemy import func, select, update
 from ..config import settings
 from ..deps import AdminUser, CurrentUser, SessionDep
 from ..models import Suggestion, User
-from ..notify import send_message, user_contact
+from ..notify import send_message, user_contact, send_admins
 from ..schemas import AdminSuggestionOut, SuggestionIn, SuggestionOut, SuggestionReply
 
 router = APIRouter(prefix="/suggestions", tags=["suggestions"])
@@ -20,8 +20,7 @@ DAILY_LIMIT = 5
 
 
 async def _notify_admin(suggestion: Suggestion, user: User) -> None:
-    await send_message(
-        settings.telegram_admin_chat_id,
+    await send_admins(
         f"💡 <b>Yangi taklif</b> #{suggestion.id}\n\n{html.escape(suggestion.text)}\n\n"
         f"Mijoz: {user_contact(user)}\nJavob berish: admin panel → Takliflar",
     )

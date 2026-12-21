@@ -25,15 +25,15 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from .. import brand_logos
+from .. import app_settings, brand_logos
 from ..config import settings
 from ..database import SessionLocal
 from ..models import Order, OrderEvent, OrderStatus, Product, TransactionType, User
-from ..notify import notify_order_created, notify_order_status, send_message
+from ..notify import notify_order_created, notify_order_status, send_admins
 from ..stock import give_back
 from ..wallet import change_balance
 from . import pricing
-from .client import clean_uzs, usd_rate
+from .client import apply_lock, clean_uzs, usd_rate
 from .countries import country_name, flag
 
 log = logging.getLogger("servisai.moonum")
@@ -101,15 +101,17 @@ async def fetch_balance() -> float | None:
 # ---------- Katalog ----------
 
 
-def sell_price(usd: float, rate: float) -> tuple[int, int]:
-    """(ta’minotchi narxi, sotuv narxi) so‘mda. Foyda ulushi — pricing.py dagi umumiy jadval bo‘yicha."""
+def sell_price(usd: float, rate: float, markup: float | None = None) -> tuple[int, int]:
+    """(ta’minotchi narxi, sotuv narxi) so‘mda. markup (%) — admin qo'ygan; aks holda pricing.py dagi umumiy jadval."""
     cost = usd * rate
-    return int(round(cost)), clean_uzs(cost * pricing._interp(usd), cost)
+    factor = 1 + markup / 100 if markup is not None else pricing._interp(usd)
+    return int(round(cost)), clean_uzs(cost * factor, cost)
 
 
 async def sync(session: AsyncSession) -> dict:
     """Davlatlar, narx va sonni yangilaydi. Bitta server javob bermasa, uning mahsulotlariga tegilmaydi."""
     rate = await usd_rate()
+    markup = await app_settings.get_float("markup:moonum")
     existing = {p.external_id: p for p in await session.scalars(select(Product).where(Product.source == SOURCE))}
     logo = brand_logos.logo_url("Telegram")
     result = {"created": 0, "updated": 0, "hidden": 0, "errors": []}
@@ -140,7 +142,7 @@ async def sync(session: AsyncSession) -> dict:
             external_id = f"{PREFIX}{number}:{code}"
             seen.add(external_id)
             english = str(row.get("name") or code)
-            cost, price = sell_price(usd, rate)
+            cost, price = sell_price(usd, rate, markup)
             fields = {
                 "name": f"{flag(code)} {country_name(code, english)} (+{row.get('dial')})",
                 "description": f"{server.description}. {english}.",
@@ -174,7 +176,7 @@ async def sync(session: AsyncSession) -> dict:
                 continue
             if product.supplier_meta.get("gone"):
                 product.is_active = True  # ro‘yxatga qaytdi
-            changed = {k: v for k, v in fields.items() if getattr(product, k) != v}
+            changed = {k: v for k, v in apply_lock(product, fields).items() if getattr(product, k) != v}
             for k, v in changed.items():
                 setattr(product, k, v)
             result["updated"] += bool(changed)
@@ -259,7 +261,7 @@ async def buy_number(server: int, country: str, max_price: float, req_id: str, *
 
 
 async def _alert(text: str) -> None:
-    await send_message(settings.telegram_admin_chat_id, text)
+    await send_admins(text)
 
 
 async def _locked(session: AsyncSession, order_id: int) -> Order | None:

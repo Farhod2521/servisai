@@ -31,7 +31,7 @@ export default function BuyButton({
   stock: number | null;
   deliveryTime: string;
   /** Ta’minotchi mahsuloti: email (emailga taklif) yoki accounts (o‘z akkauntini yangilash) so‘raladi */
-  needsInput?: "email" | "accounts" | null;
+  needsInput?: "email" | "accounts" | "username" | null;
   /** Bir martada faqat shuncha dona olinadi */
   fixedQuantity?: number | null;
   /** Telegram raqami: raqam va kod buyurtmadan keyin fonda keladi */
@@ -60,7 +60,11 @@ export default function BuyButton({
   const total = price * Math.max(qty, 1);
   const inputRows = input.split("\n").filter((l) => l.trim()).length;
   const inputProblem =
-    needsInput === "email"
+    needsInput === "username"
+      ? /^@?[A-Za-z][A-Za-z0-9_]{3,31}$/.test(input.trim())
+        ? null
+        : "Qabul qiluvchining Telegram @username ini kiriting"
+      : needsInput === "email"
       ? /^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(input.trim())
         ? null
         : "Obuna biriktiriladigan email manzilni kiriting"
@@ -80,7 +84,12 @@ export default function BuyButton({
       setOrder(
         await api<OrderDetail>("/orders", {
           method: "POST",
-          json: { product_id: productId, duration_months: duration, quantity, customer_input: needsInput ? input.trim() : null },
+          json: {
+            product_id: productId,
+            duration_months: duration,
+            quantity,
+            customer_input: needsInput === "username" ? input.trim().replace(/^@/, "") : needsInput ? input.trim() : null,
+          },
         }),
       );
       refreshUser();
@@ -190,9 +199,27 @@ export default function BuyButton({
       {needsInput && (
         <label className="mt-5 block">
           <span className="text-sm font-semibold">
-            {needsInput === "email" ? "Obuna biriktiriladigan email" : `Akkaunt ma’lumoti (${qty} ta, har qatorga bittadan)`}
+            {needsInput === "username"
+              ? "Kimga yuboramiz? (Telegram @username)"
+              : needsInput === "email"
+                ? "Obuna biriktiriladigan email"
+                : `Akkaunt ma’lumoti (${qty} ta, har qatorga bittadan)`}
           </span>
-          {needsInput === "email" ? (
+          {needsInput === "username" ? (
+            <input
+              type="text"
+              value={input}
+              onChange={(e) => {
+                setError(null);
+                setInput(e.target.value);
+              }}
+              placeholder="@username"
+              autoComplete="off"
+              autoCapitalize="none"
+              spellCheck={false}
+              className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm outline-none transition focus:border-brand focus:ring-4 focus:ring-brand/10"
+            />
+          ) : needsInput === "email" ? (
             <input
               type="email"
               value={input}
@@ -217,8 +244,10 @@ export default function BuyButton({
             />
           )}
           <span className="mt-1 block text-xs text-slate-500">
-            {needsInput === "email"
-              ? "Shu emailga obuna taklifi yuboriladi."
+            {needsInput === "username"
+              ? "Stars yoki Premium shu akkauntga yuboriladi. O‘zingizga olsangiz — o‘z username’ingizni yozing."
+              : needsInput === "email"
+                ? "Shu emailga obuna taklifi yuboriladi."
               : "Obuna shu akkaunt(lar)ga faollashtiriladi. Ma’lumotlar faqat xarid uchun ishlatiladi."}
           </span>
         </label>

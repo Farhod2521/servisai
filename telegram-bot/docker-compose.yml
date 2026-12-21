@@ -1,0 +1,12 @@
+name: servisai-shopbot
+
+services:
+  telegram-bot:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      PYTHONUNBUFFERED: "1"
+    volumes:
+      # Baza (balanslar, buyurtmalar) konteyner qayta qurilganda ham saqlanadi
+      - ./data:/bot/data

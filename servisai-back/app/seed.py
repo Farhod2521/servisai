@@ -23,6 +23,8 @@ async def main() -> None:
         added = 0
         for product in data["products"]:
             values = dict(product)
+            # Saytda faqat API mahsulotlari sotiladi: boshlang‘ich (qo‘lda) mahsulotlar yashirin qo‘shiladi
+            values["is_active"] = False
             # Avtomatik mahsulotning havolalari (maxfiy) faylga kirmaydi — soni ular qo‘shilganda o‘sadi
             if values.get("delivery_mode") == "auto":
                 values["stock"] = 0

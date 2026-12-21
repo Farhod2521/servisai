@@ -12,6 +12,7 @@ from dataclasses import dataclass
 
 import httpx
 
+from .. import app_settings
 from ..config import settings
 from . import pricing
 from .catalog import PREFIX, format_delivery
@@ -103,6 +104,9 @@ _RATE_SOURCES = [
 async def usd_rate() -> float:
     """1 USD necha so‘m. .env dagi USD_TO_UZS ustun; aks holda Markaziy bank (yoki zaxira manbalar), 6 soat keshlanadi."""
     global _rate_cache
+    manual = await app_settings.get_float("usd_rate")  # admin botda qo'ygan kurs
+    if manual and 1000 <= manual <= 100000:
+        return manual
     if settings.usd_to_uzs > 0:
         return settings.usd_to_uzs
     ts, cached = _rate_cache
@@ -138,10 +142,32 @@ def clean_uzs(price: float, cost: float = 0) -> int:
     return max(out, step)
 
 
-def sell_price_uzs(usd: float, rate: float, name: str, brand: str, warranty: str | None) -> tuple[int, int]:
-    """(ta’minotchi narxi so‘mda, sotuv narxi so‘mda) — botdagi «aqlli narx» bilan bir xil."""
+def sell_price_uzs(
+    usd: float, rate: float, name: str, brand: str, warranty: str | None, markup: float | None = None
+) -> tuple[int, int]:
+    """(ta’minotchi narxi so‘mda, sotuv narxi so‘mda). markup (%) berilsa — bir xil foiz, aks holda «aqlli narx»."""
     base = usd * rate
+    if markup is not None:
+        return int(round(base)), clean_uzs(base * (1 + markup / 100), base)
     return int(round(base)), clean_uzs(pricing.sell_usd(usd, name, brand, warranty) * rate, base)
+
+
+LOCKED_KEYS = ("price_locked",)
+
+
+def keep_admin_meta(old: dict | None, new: dict) -> dict:
+    """Sinxronlashda admin belgilari (narx qulfi) yo'qolmasin."""
+    old = old or {}
+    return {**new, **{k: old[k] for k in LOCKED_KEYS if k in old}}
+
+
+def apply_lock(product, fields: dict) -> dict:
+    """Admin narxni qo'lda qo'ygan bo'lsa (🔒) — sinxronlash narxga tegmaydi."""
+    if product is not None and (product.supplier_meta or {}).get("price_locked"):
+        fields = {k: v for k, v in fields.items() if k != "price"}
+    if product is not None and "supplier_meta" in fields:
+        fields["supplier_meta"] = keep_admin_meta(product.supplier_meta, fields["supplier_meta"])
+    return fields
 
 
 # ---------- Xarid ----------

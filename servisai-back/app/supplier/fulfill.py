@@ -15,7 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..config import settings
 from ..models import Order, OrderEvent, OrderStatus, Product, TransactionType
-from ..notify import send_message
+from ..notify import send_admins
 from ..stock import give_back
 from ..wallet import change_balance
 from . import client
@@ -97,6 +97,6 @@ async def alert_admin(order: Order, outcome: str, message: str) -> None:
     if any(w in (message or "").lower() for w in ("balance", "wallet", "insufficient")):
         lines.append("💳 Ta’minotchidagi hamyon yetarli emas — uni to‘ldiring.")
     try:
-        await send_message(settings.telegram_admin_chat_id, "\n".join(lines))
+        await send_admins("\n".join(lines))
     except Exception:  # noqa: BLE001 — xabar ketmasa ham buyurtma saqlangan
         log.exception("Adminga xabar yuborilmadi")

@@ -23,7 +23,7 @@ class TopUpError(Exception):
 
 
 def topup_enabled() -> bool:
-    return bool(settings.telegram_bot_token and settings.telegram_admin_chat_id)
+    return bool(settings.telegram_bot_token and settings.admin_chat_ids)
 
 
 def check_amount(amount: int) -> None:

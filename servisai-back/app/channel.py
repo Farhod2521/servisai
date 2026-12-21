@@ -147,7 +147,7 @@ async def run_worker() -> None:
         try:
             async with SessionLocal() as session:
                 p = await session.get(Product, pid)
-            if p is None or not p.is_active or p.stock == 0:
+            if p is None or not p.is_active or p.stock == 0 or not await app_settings.enabled(p.source):
                 continue
             for chat in await chats():
                 err = await send(p, chat, new=new)
@@ -272,12 +272,13 @@ async def next_at() -> datetime | None:
 
 
 async def pick(conf: dict) -> Product | None:
-    if not conf["sources"]:
+    sources = [s for s in conf["sources"] if await app_settings.enabled(s)]  # o'chirilgan API'lar e'lon qilinmaydi
+    if not sources:
         return None
     async with SessionLocal() as session:
         rows = (await session.execute(
             select(Product.id)
-            .where(Product.is_active, Product.source.in_(conf["sources"]), (Product.stock.is_(None)) | (Product.stock > 0))
+            .where(Product.is_active, Product.source.in_(sources), (Product.stock.is_(None)) | (Product.stock > 0))
             .order_by(Product.sort_order, Product.name, Product.id)
         )).scalars().all()
         if not rows:

@@ -118,7 +118,9 @@ async def open_product(message: Message, pid: str) -> None:
     async with SessionLocal() as session:
         await get_user(session, tg)  # yangi foydalanuvchi bo'lsa ro'yxatdan o'tkaziladi
         p = await session.get(Product, pid)
-    if p is None or not p.is_active:
+    from .. import app_settings
+
+    if p is None or not p.is_active or not await app_settings.enabled(p.source):
         await message.answer("😔 Bu mahsulot hozir sotuvda yo'q. Boshqa mahsulotlarni ko'ring 👇")
         await send_home(message, tg)
         return

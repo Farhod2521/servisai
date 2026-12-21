@@ -10,18 +10,21 @@ from typing import Literal
 
 from fastapi import APIRouter, HTTPException, status
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from .. import app_settings, integrations
 from ..config import settings
 from ..deps import AdminUser, SessionDep
-from ..models import User
+from ..models import Product, User
 from ..supplier import client as canboso
 from ..supplier import fragment, moonum
 
 router = APIRouter(prefix="/admin/integrations", tags=["admin"])
 
 Purpose = Literal["posts", "orders"]
+
+# Kalit → qaysi bo'lim (app_settings "enabled:<bo'lim>"): o'chirilsa mahsulotlari sayt va botda ko'rinmaydi
+SECTIONS = {"canboso_api_key": "canboso", "moonum_api_key": "moonum", "fragment_api_key": "fragment", "fragment_cookies": "fragment"}
 
 KEYS = {
     "canboso_api_key": ("Canboso", "AI obunalar va akkauntlar", "CANBOSO_API_KEY"),
@@ -85,6 +88,9 @@ class KeyRow(BaseModel):
     source: Literal["env", "panel", "none"]
     updated_at: str | None
     broken: bool
+    section: str | None = None
+    section_enabled: bool | None = None
+    products: int | None = None
 
 
 class Integrations(BaseModel):
@@ -124,6 +130,10 @@ class KeyCheck(BaseModel):
     text: str
 
 
+class SectionToggle(BaseModel):
+    enabled: bool
+
+
 class UsdRate(BaseModel):
     value: str = Field(max_length=12, pattern=r"^\s*(\d+([.,]\d+)?)?\s*$")
 
@@ -147,6 +157,16 @@ def _key_row(field: str, meta: tuple[str, str, str]) -> KeyRow:
         secret=secret, configured=bool(value), source=_source(field),
         updated_at=ov.get("at"), broken=bool(ov.get("broken")),
     )
+
+
+async def _with_sections(session, rows: list[KeyRow]) -> list[KeyRow]:
+    counts = dict((await session.execute(
+        select(Product.source, func.count()).where(Product.is_active).group_by(Product.source)
+    )).all())
+    for r in rows:
+        if sec := SECTIONS.get(r.key):
+            r.section, r.section_enabled, r.products = sec, await app_settings.enabled(sec), counts.get(sec, 0)
+    return rows
 
 
 async def _bot_row() -> BotRow:
@@ -188,7 +208,7 @@ async def _state(session) -> Integrations:
         admins=await _admins(session),
         bot=await _bot_row(),
         groups=[GroupRow(**{**g, "added_at": g.get("at")}) for g in integrations.groups()],
-        keys=[_key_row(k, m) for k, m in KEYS.items()],
+        keys=await _with_sections(session, [_key_row(k, m) for k, m in KEYS.items()]),
         other=[_key_row(k, m) for k, m in OTHER.items()],
         usd_rate=await app_settings.get("usd_rate", ""),
         fragment_seed=bool(settings.fragment_seed),
@@ -367,6 +387,13 @@ async def check_key(key: str, _: AdminUser):
         return KeyCheck(ok=w is not None, text=f"Hamyon: {w[0]:.2f} TON" if w else "Hamyonga ulanib bo'lmadi")
     value = getattr(settings, key)
     return KeyCheck(ok=bool(value), text="Kiritilgan" if value else "Kiritilmagan")
+
+
+@router.put("/sections/{section}", response_model=Integrations)
+async def toggle_section(section: Literal["canboso", "moonum", "fragment"], data: SectionToggle, _: AdminUser, session: SessionDep):
+    """API (bo'lim)ni yoqish/o'chirish: o'chirilsa mahsulotlari saytda, botda va guruh e'lonlarida chiqmaydi, xarid bloklanadi."""
+    await app_settings.put(f"enabled:{section}", "1" if data.enabled else "0")
+    return await _state(session)
 
 
 @router.put("/usd-rate", response_model=Integrations)

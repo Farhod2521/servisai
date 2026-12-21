@@ -67,6 +67,9 @@ type KeyRow = {
   source: Source;
   updated_at: string | null;
   broken: boolean;
+  section?: string | null;
+  section_enabled?: boolean | null;
+  products?: number | null;
 };
 type Integrations = {
   admins: AdminRow[];
@@ -246,6 +249,35 @@ export default function IntegrationsAdmin() {
       method: "PATCH",
       json: { purposes },
     });
+    if (err) toast(err, "error");
+  };
+
+  const SECTION_NAME: Record<string, string> = {
+    canboso: "Canboso",
+    moonum: "Moonum",
+    fragment: "Fragment",
+  };
+  const toggleSection = async (row: KeyRow) => {
+    if (!row.section) return;
+    const name = SECTION_NAME[row.section] ?? row.section;
+    const on = !row.section_enabled;
+    if (
+      !on &&
+      !(await confirm({
+        title: `${name} o‘chirilsinmi?`,
+        message: `${name} mahsulotlari (${row.products ?? 0} ta) saytda, botda va guruh e’lonlarida ko‘rinmaydi, xarid qilib bo‘lmaydi. Istalgan vaqtda qayta yoqasiz — mahsulotlar o‘chib ketmaydi.`,
+        confirmText: "Ha, o‘chirish",
+        tone: "warning",
+      }))
+    )
+      return;
+    const err = await run(
+      `/sections/${row.section}`,
+      { method: "PUT", json: { enabled: on } },
+      on
+        ? `${name} yoqildi — mahsulotlari saytda va botda ko‘rinadi`
+        : `${name} o‘chirildi — mahsulotlari yashirildi`,
+    );
     if (err) toast(err, "error");
   };
 
@@ -753,6 +785,7 @@ export default function IntegrationsAdmin() {
             onEdit={(row) => setModal({ kind: "key", row })}
             onCheck={checkKey}
             onReset={resetKey}
+            onToggle={toggleSection}
           />
           <div className="mx-5 mb-5 flex items-start gap-3 rounded-2xl bg-slate-50 px-4 py-3 text-sm text-slate-600 ring-1 ring-slate-100">
             <span className="text-lg">🔒</span>
@@ -921,23 +954,74 @@ function KeyTable({
   onEdit,
   onCheck,
   onReset,
+  onToggle,
 }: {
   rows: KeyRow[];
   checks: Record<string, Check | "loading">;
   onEdit: (r: KeyRow) => void;
   onCheck?: (key: string) => void;
   onReset: (r: KeyRow) => void;
+  onToggle?: (r: KeyRow) => void;
 }) {
+  const sections = !!onToggle && rows.some((r) => r.section);
   return (
     <div className="p-5 pt-2">
       <Table
-        head={["#", "Xizmat", "Qiymat", "Manba", "Yangilangan", "Holat", ""]}
+        head={
+          sections
+            ? [
+                "#",
+                "Saytda",
+                "Xizmat",
+                "Qiymat",
+                "Manba",
+                "Yangilangan",
+                "Holat",
+                "",
+              ]
+            : ["#", "Xizmat", "Qiymat", "Manba", "Yangilangan", "Holat", ""]
+        }
       >
         {rows.map((r, i) => {
           const c = checks[r.key];
           return (
-            <tr key={r.key} className="border-t border-slate-100">
+            <tr
+              key={r.key}
+              className={`border-t border-slate-100 transition ${sections && r.section && !r.section_enabled ? "bg-slate-50/70 [&>td:not(:nth-child(2))]:opacity-50" : ""}`}
+            >
               <Td muted>{i + 1}</Td>
+              {sections && (
+                <Td>
+                  {r.section ? (
+                    <span className="flex items-center gap-2">
+                      <button
+                        role="switch"
+                        aria-checked={!!r.section_enabled}
+                        aria-label={r.section_enabled ? "O‘chirish" : "Yoqish"}
+                        title={
+                          r.section_enabled
+                            ? "Bosing — mahsulotlari yashiriladi"
+                            : "Bosing — mahsulotlari saytda va botda ko‘rinadi"
+                        }
+                        onClick={() => onToggle?.(r)}
+                        className={`relative h-6 w-11 shrink-0 rounded-full transition ${r.section_enabled ? "bg-emerald-500" : "bg-slate-300"}`}
+                      >
+                        <span
+                          className={`absolute top-0.5 size-5 rounded-full bg-white shadow transition-all ${r.section_enabled ? "left-[22px]" : "left-0.5"}`}
+                        />
+                      </button>
+                      <span
+                        className={`whitespace-nowrap text-xs font-semibold ${r.section_enabled ? "text-emerald-600" : "text-slate-400"}`}
+                      >
+                        {r.section_enabled ? "Yoqilgan" : "O‘chiq"}
+                        <span className="block font-normal text-slate-400">
+                          {r.products ?? 0} ta mahsulot
+                        </span>
+                      </span>
+                    </span>
+                  ) : null}
+                </Td>
+              )}
               <Td>
                 <span className="flex items-center gap-3">
                   <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-slate-50 text-lg ring-1 ring-slate-100">

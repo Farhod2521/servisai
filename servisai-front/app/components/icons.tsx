@@ -129,7 +129,10 @@ export const Dots = (p: IconProps) => (
 );
 export const CartFilled = (p: IconProps) => (
   <Base {...p}>
-    <path d="M2 3h3l2.6 12.4a2 2 0 0 0 2 1.6h8.3a2 2 0 0 0 2-1.5L22 8H6z" fill="currentColor" />
+    <path
+      d="M2 3h3l2.6 12.4a2 2 0 0 0 2 1.6h8.3a2 2 0 0 0 2-1.5L22 8H6z"
+      fill="currentColor"
+    />
     <circle cx="9" cy="20" r="1.4" fill="currentColor" />
     <circle cx="18" cy="20" r="1.4" fill="currentColor" />
   </Base>
@@ -154,7 +157,14 @@ export const Tag = (p: IconProps) => (
 export const ShieldFilled = (p: IconProps) => (
   <svg viewBox="0 0 24 24" aria-hidden="true" {...p}>
     <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" fill="currentColor" />
-    <path d="m8.5 12 2.5 2.5 4.5-5" fill="none" stroke="#fff" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+    <path
+      d="m8.5 12 2.5 2.5 4.5-5"
+      fill="none"
+      stroke="#fff"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
   </svg>
 );
 export const Star = (p: IconProps) => (
@@ -267,7 +277,14 @@ export const Gift = (p: IconProps) => (
 export const CheckCircle = (p: IconProps) => (
   <svg viewBox="0 0 24 24" aria-hidden="true" {...p}>
     <circle cx="12" cy="12" r="10" fill="currentColor" />
-    <path d="m7.5 12.5 3 3 6-6.5" fill="none" stroke="#fff" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" />
+    <path
+      d="m7.5 12.5 3 3 6-6.5"
+      fill="none"
+      stroke="#fff"
+      strokeWidth={2.4}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
   </svg>
 );
 
@@ -317,7 +334,10 @@ export const OpenAILogo = (p: IconProps) => (
   </svg>
 );
 
-export const GeminiLogo = ({ gradientId = "gem", ...p }: IconProps & { gradientId?: string }) => (
+export const GeminiLogo = ({
+  gradientId = "gem",
+  ...p
+}: IconProps & { gradientId?: string }) => (
   <svg viewBox="0 0 24 24" aria-hidden="true" {...p}>
     <defs>
       <linearGradient id={gradientId} x1="0" y1="0" x2="1" y2="1">
@@ -325,18 +345,38 @@ export const GeminiLogo = ({ gradientId = "gem", ...p }: IconProps & { gradientI
         <stop offset="1" stopColor="#9b5cff" />
       </linearGradient>
     </defs>
-    <path d="M12 2c.6 5.3 4.7 9.4 10 10-5.3.6-9.4 4.7-10 10-.6-5.3-4.7-9.4-10-10 5.3-.6 9.4-4.7 10-10z" fill={`url(#${gradientId})`} />
+    <path
+      d="M12 2c.6 5.3 4.7 9.4 10 10-5.3.6-9.4 4.7-10 10-.6-5.3-4.7-9.4-10-10 5.3-.6 9.4-4.7 10-10z"
+      fill={`url(#${gradientId})`}
+    />
   </svg>
 );
 
 export const CapCutLogo = (p: IconProps) => (
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.6} strokeLinejoin="round" aria-hidden="true" {...p}>
+  <svg
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth={2.6}
+    strokeLinejoin="round"
+    aria-hidden="true"
+    {...p}
+  >
     <path d="M3 5h18v3L5 16v3h16v-3L5 8V5" />
   </svg>
 );
 
 export const MidjourneyLogo = (p: IconProps) => (
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.4} strokeLinejoin="round" strokeLinecap="round" aria-hidden="true" {...p}>
+  <svg
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth={1.4}
+    strokeLinejoin="round"
+    strokeLinecap="round"
+    aria-hidden="true"
+    {...p}
+  >
     <path d="M11 3 4 17h7zM12.5 5l6 12h-6zM13 8l3 5" />
     <path d="M2 19c3 1.5 5 1.5 7 0s4-1.5 6 0 4 1.5 7 0" />
   </svg>
@@ -365,10 +405,22 @@ export const History = (p: IconProps) => (
 );
 export const GoogleLogo = (p: IconProps) => (
   <svg viewBox="0 0 24 24" aria-hidden="true" {...p}>
-    <path fill="#4285F4" d="M22.6 12.3c0-.8-.1-1.6-.2-2.3H12v4.4h6a5.1 5.1 0 0 1-2.2 3.3v2.8h3.5c2.1-1.9 3.3-4.7 3.3-8.2z" />
-    <path fill="#34A853" d="M12 23c3 0 5.5-1 7.3-2.7l-3.5-2.8c-1 .7-2.3 1.1-3.8 1.1-2.9 0-5.4-2-6.3-4.6H2.1v2.9A11 11 0 0 0 12 23z" />
-    <path fill="#FBBC05" d="M5.7 14c-.2-.7-.4-1.4-.4-2s.1-1.4.4-2V7.1H2.1a11 11 0 0 0 0 9.8z" />
-    <path fill="#EA4335" d="M12 5.4c1.6 0 3.1.6 4.2 1.7l3.1-3.1A11 11 0 0 0 2.1 7.1L5.7 10c.9-2.7 3.4-4.6 6.3-4.6z" />
+    <path
+      fill="#4285F4"
+      d="M22.6 12.3c0-.8-.1-1.6-.2-2.3H12v4.4h6a5.1 5.1 0 0 1-2.2 3.3v2.8h3.5c2.1-1.9 3.3-4.7 3.3-8.2z"
+    />
+    <path
+      fill="#34A853"
+      d="M12 23c3 0 5.5-1 7.3-2.7l-3.5-2.8c-1 .7-2.3 1.1-3.8 1.1-2.9 0-5.4-2-6.3-4.6H2.1v2.9A11 11 0 0 0 12 23z"
+    />
+    <path
+      fill="#FBBC05"
+      d="M5.7 14c-.2-.7-.4-1.4-.4-2s.1-1.4.4-2V7.1H2.1a11 11 0 0 0 0 9.8z"
+    />
+    <path
+      fill="#EA4335"
+      d="M12 5.4c1.6 0 3.1.6 4.2 1.7l3.1-3.1A11 11 0 0 0 2.1 7.1L5.7 10c.9-2.7 3.4-4.6 6.3-4.6z"
+    />
   </svg>
 );
 export const Sun = (p: IconProps) => (
@@ -428,5 +480,36 @@ export const Power = (p: IconProps) => (
   <Base {...p}>
     <path d="M12 3v9" />
     <path d="M6.4 6.4a8 8 0 1 0 11.2 0" />
+  </Base>
+);
+
+export const Plug = (p: IconProps) => (
+  <Base {...p}>
+    <path d="M9 2v5M15 2v5" />
+    <path d="M6 7h12v4a6 6 0 0 1-12 0V7Z" />
+    <path d="M12 17v5" />
+  </Base>
+);
+
+export const Key = (p: IconProps) => (
+  <Base {...p}>
+    <circle cx="7.5" cy="15.5" r="4.5" />
+    <path d="m10.7 12.3 9.8-9.8M17 6l3 3M14.5 8.5l2 2" />
+  </Base>
+);
+
+export const Layers = (p: IconProps) => (
+  <Base {...p}>
+    <path d="m12 3 9 5-9 5-9-5 9-5Z" />
+    <path d="m3 13 9 5 9-5" />
+  </Base>
+);
+
+export const Refresh = (p: IconProps) => (
+  <Base {...p}>
+    <path d="M20 11a8 8 0 0 0-14.9-3.9L4 8.5" />
+    <path d="M4 4v4.5h4.5" />
+    <path d="M4 13a8 8 0 0 0 14.9 3.9l1.1-1.4" />
+    <path d="M20 20v-4.5h-4.5" />
   </Base>
 );

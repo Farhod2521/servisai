@@ -32,9 +32,9 @@ import {
   toCatalogProduct,
 } from "../mahsulotlar/catalog-data";
 import { ErrorText } from "../profil/ui";
-import ChannelDialog, { type ChannelState } from "./ChannelDialog";
 import DeliveryItemsDialog from "./DeliveryItemsDialog";
 import ProductForm from "./ProductForm";
+import type { ChannelState } from "./TelegramAdmin";
 
 /* ---------- Sozlamalar ---------- */
 
@@ -110,7 +110,6 @@ export default function ProductsAdmin({
     done: number;
     total: number;
   } | null>(null);
-  const [channelOpen, setChannelOpen] = useState(false);
 
   const load = useCallback(() => {
     api<AdminProduct[]>("/admin/products")
@@ -392,12 +391,12 @@ export default function ProductsAdmin({
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <button
-            onClick={() => setChannelOpen(true)}
+          <Link
+            href="/admin?tab=telegram"
             className="flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-sky-600 shadow-sm ring-1 ring-slate-200 transition hover:bg-sky-50"
           >
             <Send className="size-4" /> Telegram guruh
-          </button>
+          </Link>
           <button
             onClick={() => setEditing("new")}
             className="flex items-center gap-2 rounded-xl bg-brand px-5 py-2.5 text-sm font-semibold text-white shadow-md shadow-blue-600/25 transition hover:bg-brand-dark"
@@ -851,19 +850,6 @@ export default function ProductsAdmin({
           items={(products ?? []).filter((p) => selected.has(p.id))}
           onClose={() => setBulkPrice(false)}
           onApply={applyBulkPrice}
-        />
-      )}
-
-      {channelOpen && (
-        <ChannelDialog
-          sampleId={
-            (products ?? []).find((p) => selected.has(p.id) && p.is_active)
-              ?.id ??
-            (products ?? []).find((p) => p.is_active && p.source !== "moonum")
-              ?.id ??
-            null
-          }
-          onClose={() => setChannelOpen(false)}
         />
       )}
 

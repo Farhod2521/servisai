@@ -3,16 +3,18 @@
 Yuborish navbat orqali, xabarlar orasida pauza bilan (Telegram guruhga ~20 xabar/daqiqa cheklovi bor).
 
 app_settings kalitlari:
-  channel:chats — "@servisaichat" yoki "-100…, @kanal" (bo'sh — .env dagi TELEGRAM_POST_CHATS)
+  (manzillar — Integratsiyalar → Telegram guruhlari, «E'lonlar» maqsadi bilan)
   channel:auto  — "1": yangi qo'shilgan mahsulotlar avtomatik yuboriladi (Moonum raqamlari bundan mustasno)
   channel:since — avto-yuborish belgisi (ISO vaqt): shundan keyin yaratilgan mahsulotlar yuboriladi
 """
 
 import asyncio
 import html
+import json
 import logging
+import random
 import re
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import httpx
 from sqlalchemy import select
@@ -47,8 +49,10 @@ def esc(s: str) -> str:
 
 
 async def chats() -> list[str]:
-    raw = await app_settings.get("channel:chats", "") or settings.telegram_post_chats
-    return [c.strip() for c in re.split(r"[,\s]+", raw) if c.strip()]
+    """E'lon yuboriladigan guruhlar — Integratsiyalar → Telegram guruhlari («E'lonlar» belgilanganlari)."""
+    from . import integrations
+
+    return integrations.post_chats()
 
 
 async def auto_on() -> bool:
@@ -108,7 +112,10 @@ async def send(p: Product, chat: str, *, new: bool = False) -> str | None:
         "reply_markup": post_keyboard(p), "link_preview_options": {"is_disabled": True},
     }
     for _ in range(3):
-        data = await _api("sendMessage", **payload)
+        try:
+            data = await _api("sendMessage", **payload)
+        except (httpx.HTTPError, ValueError) as e:
+            return f"Telegram bilan aloqa yo'q ({type(e).__name__})"
         if data.get("ok"):
             return None
         retry = (data.get("parameters") or {}).get("retry_after")
@@ -205,3 +212,120 @@ async def check(chat: str) -> dict:
         return {"chat": chat, "ok": can, "title": r.get("title"), "type": r.get("type"), "status": status, "error": None}
     except Exception as e:  # noqa: BLE001
         return {"chat": chat, "ok": False, "title": None, "type": None, "status": None, "error": str(e)}
+
+
+# ───────────── Jadval: har N daqiqada bitta mahsulot (tasodifiy yoki ketma-ket) ─────────────
+#   channel:schedule — "1" yoqilgan
+#   channel:interval — daqiqa (5…1440)
+#   channel:mode     — random | sequential
+#   channel:sources  — "canboso,fragment,own" (qaysi API / manbalardan)
+#   channel:hours    — "9-23" (Toshkent vaqti bilan faqat shu soatlarda; bo'sh — kun bo'yi)
+#   channel:cursor   — ketma-ket rejimda oxirgi yuborilgan mahsulot
+#   channel:last_at  — oxirgi jadval bo'yicha yuborilgan vaqt
+#   channel:log      — oxirgi 30 ta e'lon (JSON)
+
+TZ = timezone(timedelta(hours=5))  # Toshkent
+ALL_SOURCES = ("canboso", "fragment", "moonum", "own")
+LOG_SIZE = 30
+
+
+async def schedule_conf() -> dict:
+    interval = await app_settings.get_float("channel:interval") or 60
+    sources = [s for s in (await app_settings.get("channel:sources", "canboso,fragment,own")).split(",") if s in ALL_SOURCES]
+    return {
+        "enabled": await app_settings.get("channel:schedule", "0") == "1",
+        "interval": int(min(1440, max(5, interval))),
+        "mode": "sequential" if await app_settings.get("channel:mode", "random") == "sequential" else "random",
+        "sources": sources,
+        "hours": await app_settings.get("channel:hours", ""),
+    }
+
+
+def in_hours(hours: str, now: datetime | None = None) -> bool:
+    m = re.fullmatch(r"\s*(\d{1,2})\s*-\s*(\d{1,2})\s*", hours or "")
+    if not m:
+        return True
+    start, end = int(m[1]) % 24, int(m[2]) % 24
+    h = (now or datetime.now(TZ)).astimezone(TZ).hour
+    return start <= h < end if start < end else (h >= start or h < end) if start != end else True
+
+
+async def read_log() -> list[dict]:
+    try:
+        return json.loads(await app_settings.get("channel:log", "[]"))
+    except ValueError:
+        return []
+
+
+async def _write_log(entry: dict) -> None:
+    log_ = [entry, *(await read_log())][:LOG_SIZE]
+    await app_settings.put("channel:log", json.dumps(log_, ensure_ascii=False))
+
+
+async def next_at() -> datetime | None:
+    conf = await schedule_conf()
+    if not conf["enabled"]:
+        return None
+    raw = await app_settings.get("channel:last_at", "")
+    last = datetime.fromisoformat(raw) if raw else None
+    return (last + timedelta(minutes=conf["interval"])) if last else datetime.now(timezone.utc)
+
+
+async def pick(conf: dict) -> Product | None:
+    if not conf["sources"]:
+        return None
+    async with SessionLocal() as session:
+        rows = (await session.execute(
+            select(Product.id)
+            .where(Product.is_active, Product.source.in_(conf["sources"]), (Product.stock.is_(None)) | (Product.stock > 0))
+            .order_by(Product.sort_order, Product.name, Product.id)
+        )).scalars().all()
+        if not rows:
+            return None
+        if conf["mode"] == "sequential":
+            cursor = await app_settings.get("channel:cursor", "")
+            i = rows.index(cursor) + 1 if cursor in rows else 0
+            pid = rows[i % len(rows)]
+        else:
+            recent = {e.get("id") for e in (await read_log())[: max(0, min(LOG_SIZE, len(rows) // 2))]}
+            pid = random.choice([r for r in rows if r not in recent] or rows)
+        return await session.get(Product, pid)
+
+
+async def post_one(*, manual: bool = False) -> dict:
+    """Jadvaldagi navbatdagi mahsulotni hozir yuboradi; natija log yozuvi."""
+    conf = await schedule_conf()
+    targets = await chats()
+    p = await pick(conf)
+    now = datetime.now(timezone.utc)
+    if not manual:
+        await app_settings.put("channel:last_at", now.isoformat())
+    if p is None:
+        entry = {"id": None, "name": "—", "source": None, "at": now.isoformat(), "ok": False, "error": "Mos mahsulot topilmadi"}
+    elif not targets:
+        entry = {"id": p.id, "name": p.name, "source": p.source, "at": now.isoformat(), "ok": False, "error": "Guruh ko'rsatilmagan"}
+    else:
+        errors = [f"{c}: {e}" for c in targets if (e := await send(p, c))]
+        entry = {"id": p.id, "name": p.name, "source": p.source, "at": now.isoformat(), "ok": not errors, "error": "; ".join(errors) or None}
+        stats["sent" if not errors else "failed"] += 1
+        if errors:
+            stats["last_error"] = entry["error"]
+        if conf["mode"] == "sequential" and not errors:
+            await app_settings.put("channel:cursor", p.id)
+    entry["manual"] = manual
+    await _write_log(entry)
+    return entry
+
+
+async def run_scheduler() -> None:
+    while True:
+        await asyncio.sleep(30)
+        try:
+            conf = await schedule_conf()
+            if not conf["enabled"] or not in_hours(conf["hours"]):
+                continue
+            due = await next_at()
+            if due and datetime.now(timezone.utc) >= due:
+                await post_one()
+        except Exception:  # noqa: BLE001
+            log.exception("Jadvaldagi e'lonni yuborishda xato")

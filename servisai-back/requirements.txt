@@ -13,3 +13,4 @@ aiogram==3.34.0
 python-multipart==0.0.20
 # Fragment (Telegram Stars/Premium): hamyon so'zlari faqat shu serverda imzo uchun ishlatiladi
 pyfragment==2026.5.0
+cryptography==44.0.3

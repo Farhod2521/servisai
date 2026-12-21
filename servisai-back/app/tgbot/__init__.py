@@ -12,6 +12,7 @@ from aiogram.client.default import DefaultBotProperties
 from aiogram.types import BotCommand, BotCommandScopeChat, CallbackQuery, Message, TelegramObject
 from sqlalchemy import select
 
+from .. import integrations
 from ..config import settings
 from ..database import SessionLocal
 from ..models import User
@@ -73,10 +74,24 @@ async def setup_profile(bot: Bot) -> None:
 
 async def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+    try:
+        await integrations.refresh()  # admin paneldagi token / adminlar
+    except Exception:  # noqa: BLE001
+        log.exception("Integratsiyalarni o'qib bo'lmadi — .env qiymatlari ishlatiladi")
     if not settings.telegram_bot_token:
-        log.error("TELEGRAM_BOT_TOKEN berilmagan — bot ishga tushmaydi")
-        await asyncio.Event().wait()
+        log.error("Bot tokeni yo'q (.env yoki admin panel → Integratsiyalar) — kiritilishini kutamiz")
+        while not settings.telegram_bot_token:
+            await asyncio.sleep(integrations.REFRESH_EVERY)
+            try:
+                await integrations.refresh()
+            except Exception:  # noqa: BLE001
+                pass
     bot = Bot(settings.telegram_bot_token, default=DefaultBotProperties(parse_mode="HTML"))
     await setup_profile(bot)
     await bot.delete_webhook(drop_pending_updates=False)
-    await build().start_polling(bot)
+    # Token paneldan almashtirilsa — bot o'zini qayta ishga tushiradi (Docker yangi token bilan ko'taradi)
+    watcher = asyncio.create_task(integrations.run_refresher(("telegram_bot_token",), "bot"))
+    try:
+        await build().start_polling(bot)
+    finally:
+        watcher.cancel()

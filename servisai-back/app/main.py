@@ -1,4 +1,5 @@
 import asyncio
+import logging
 import mimetypes
 from contextlib import asynccontextmanager
 
@@ -7,13 +8,13 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.staticfiles import StaticFiles
 
-from . import brand_logos, channel
+from . import brand_logos, channel, integrations
 
 # python:3.12-slim da .webp turi ro‘yxatda yo‘q — logolar text/plain bo‘lib ketmasin
 mimetypes.add_type("image/webp", ".webp")
 from .config import settings
 from .logos import PUBLIC_FOLDERS, media_dir
-from .routers import admin, announcements, channel as channel_router, auth, orders, products, referrals, site, suggestions, supplier, users, wallet
+from .routers import admin, announcements, channel as channel_router, integrations as integrations_router, auth, orders, products, referrals, site, suggestions, supplier, users, wallet
 from .supplier import client as supplier_client
 from .supplier import fragment, moonum
 from .supplier.sync import run_forever as supplier_sync_forever
@@ -21,8 +22,13 @@ from .supplier.sync import run_forever as supplier_sync_forever
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
+    # Admin paneldagi Integratsiyalar (.env ustidan yozilgan qiymatlar) — avval shular qo‘llanadi
+    try:
+        await integrations.refresh()
+    except Exception:  # noqa: BLE001 — baza hali tayyor bo‘lmasa .env qiymatlari bilan davom etamiz
+        logging.getLogger(__name__).exception("Integratsiyalarni o‘qib bo‘lmadi")
     # Ta’minotchi katalogi fonda yangilanib turadi (kalit .env da bo‘lsa)
-    tasks = []
+    tasks = [asyncio.create_task(integrations.run_refresher(integrations.RESTART_BACKEND, "backend"))]
     if supplier_client.enabled():
         tasks.append(asyncio.create_task(supplier_sync_forever(settings.supplier_sync_seconds)))
     if moonum.enabled():
@@ -37,6 +43,7 @@ async def lifespan(_: FastAPI):
     # Guruh/kanalga mahsulot e'lonlari (navbat) va yangi mahsulotlarni avto-yuborish
     tasks.append(asyncio.create_task(channel.run_worker()))
     tasks.append(asyncio.create_task(channel.run_watcher()))
+    tasks.append(asyncio.create_task(channel.run_scheduler()))
     yield
     for task in tasks:
         task.cancel()
@@ -74,6 +81,7 @@ api.include_router(supplier.router)
 api.include_router(site.router)
 api.include_router(site.admin_router)
 api.include_router(channel_router.router)
+api.include_router(integrations_router.router)
 
 
 @api.get("/health", tags=["system"])

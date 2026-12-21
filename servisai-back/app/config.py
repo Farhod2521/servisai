@@ -24,6 +24,9 @@ class Settings(BaseSettings):
     telegram_admin_chat_id: str = ""
     # Telegram orqali kirish havolasi necha soniya amal qiladi
     telegram_login_ttl: int = 300
+    # Mahsulot e'lonlari yuboriladigan guruh/kanal(lar): "@servisaichat" yoki "-100…, @kanal".
+    # Admin paneldan o'zgartirilsa, o'sha qiymat ishlatiladi
+    telegram_post_chats: str = ""
 
     # Hisobni to‘ldirish: mijoz shu kartaga pul o‘tkazib, chek yuboradi
     payment_card_number: str = ""

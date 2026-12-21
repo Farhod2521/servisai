@@ -595,3 +595,25 @@ async def broadcast(message: Message, state: FSMContext):
         await status.edit_text(f"✅ <b>Yuborildi</b>\n\n📬 Yetdi: {ok}\n🚫 Yetmadi: {fail}", reply_markup=kb([b("👑 Admin panel", "adm")]))
 
     asyncio.create_task(run())
+
+
+# ───────────── Guruh/kanalga e'lon ─────────────
+
+
+@router.callback_query(F.data.startswith("cp:"))
+async def channel_post(call: CallbackQuery):
+    from .. import channel
+
+    targets = await channel.chats()
+    if not targets:
+        return await call.answer("Guruh ko'rsatilmagan (admin panel → Mahsulotlar → Telegram guruh)", show_alert=True)
+    async with SessionLocal() as session:
+        p = await session.get(Product, call.data[3:])
+    if p is None or not p.is_active:
+        return await call.answer("Mahsulot saytda ko'rinmaydi", show_alert=True)
+    await call.answer("⏳ Yuborilmoqda…")
+    errors = [f"{c}: {e}" for c in targets if (e := await channel.send(p, c))]
+    if errors:
+        await call.message.answer("⚠️ Yuborilmadi:\n" + esc("\n".join(errors)) + "\n\nBot guruhga qo'shilganini (kanalda — admin) tekshiring.")
+    else:
+        await call.message.answer(f"✅ «{esc(p.name)}» e'loni yuborildi: {esc(', '.join(targets))}")

@@ -7,13 +7,13 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.staticfiles import StaticFiles
 
-from . import brand_logos
+from . import brand_logos, channel
 
 # python:3.12-slim da .webp turi ro‘yxatda yo‘q — logolar text/plain bo‘lib ketmasin
 mimetypes.add_type("image/webp", ".webp")
 from .config import settings
 from .logos import PUBLIC_FOLDERS, media_dir
-from .routers import admin, announcements, auth, orders, products, referrals, site, suggestions, supplier, users, wallet
+from .routers import admin, announcements, channel as channel_router, auth, orders, products, referrals, site, suggestions, supplier, users, wallet
 from .supplier import client as supplier_client
 from .supplier import fragment, moonum
 from .supplier.sync import run_forever as supplier_sync_forever
@@ -34,6 +34,9 @@ async def lifespan(_: FastAPI):
     if fragment.enabled():
         tasks.append(asyncio.create_task(fragment.run_sync(settings.fragment_sync_seconds)))
         tasks.append(asyncio.create_task(fragment.run_worker()))
+    # Guruh/kanalga mahsulot e'lonlari (navbat) va yangi mahsulotlarni avto-yuborish
+    tasks.append(asyncio.create_task(channel.run_worker()))
+    tasks.append(asyncio.create_task(channel.run_watcher()))
     yield
     for task in tasks:
         task.cancel()
@@ -70,6 +73,7 @@ api.include_router(announcements.admin_router)
 api.include_router(supplier.router)
 api.include_router(site.router)
 api.include_router(site.admin_router)
+api.include_router(channel_router.router)
 
 
 @api.get("/health", tags=["system"])

@@ -268,6 +268,8 @@ async def card_view(tg_id: int, p: Product) -> tuple[str, object]:
         if locked:
             admin_row.append(b("♻️ Avto narx", f"or:{p.id}"))
         rows.append(admin_row)
+        if p.is_active:
+            rows.append([b("📢 Guruhga yuborish", f"cp:{p.id}")])
     rows.append(nav(await back_of(p)))
     return text, kb(*rows)
 

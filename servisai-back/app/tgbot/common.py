@@ -109,12 +109,31 @@ async def confirm_login(message: Message, token: str) -> None:
         )
 
 
+async def open_product(message: Message, pid: str) -> None:
+    """Guruh/kanal e'lonidagi «Sotib olish» tugmasi: t.me/<bot>?start=p_<id> → mahsulot kartasi."""
+    from ..models import Product
+    from .shop import card_view  # shop → common importi bor, shuning uchun shu yerda
+
+    tg = message.from_user
+    async with SessionLocal() as session:
+        await get_user(session, tg)  # yangi foydalanuvchi bo'lsa ro'yxatdan o'tkaziladi
+        p = await session.get(Product, pid)
+    if p is None or not p.is_active:
+        await message.answer("😔 Bu mahsulot hozir sotuvda yo'q. Boshqa mahsulotlarni ko'ring 👇")
+        await send_home(message, tg)
+        return
+    text, markup = await card_view(tg.id, p)
+    await message.answer(text, reply_markup=markup)
+
+
 @router.message(CommandStart(deep_link=True))
 async def start_args(message: Message, command: CommandObject, state: FSMContext):
     await state.clear()
     args = command.args or ""
     if args.lower().startswith("ref_"):
         await send_home(message, message.from_user, ref_code=args)
+    elif args.startswith("p_"):
+        await open_product(message, args[2:])
     else:
         await confirm_login(message, args)
 

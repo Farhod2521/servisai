@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { api, type User } from "../lib/api";
+import SupportLink, { useSupport } from "./SupportLink";
 
 type SiteStatus = { maintenance: boolean };
 
@@ -38,7 +39,8 @@ export default function MaintenanceGate({
   }, [load, pathname]);
 
   useEffect(() => {
-    const onEvent = (e: Event) => setStatus({ maintenance: Boolean((e as CustomEvent<boolean>).detail) });
+    const onEvent = (e: Event) =>
+      setStatus({ maintenance: Boolean((e as CustomEvent<boolean>).detail) });
     const onFocus = () => load();
     window.addEventListener(SITE_STATUS_EVENT, onEvent);
     window.addEventListener("focus", onFocus);
@@ -53,16 +55,27 @@ export default function MaintenanceGate({
   if (pathname?.startsWith("/admin")) return <>{children}</>;
   if (status === null) return <div className="min-h-screen" />;
   if (!status.maintenance) return <>{children}</>;
-  return <MaintenanceScreen isAdmin={Boolean(user?.is_admin)} onLogin={onLogin} />;
+  return (
+    <MaintenanceScreen isAdmin={Boolean(user?.is_admin)} onLogin={onLogin} />
+  );
 }
 
-const LINE = "PROFILAKTIKA ISHLARI OLIB BORILMOQDA ✦ TEZ ORADA ISHGA TUSHIRILADI ✦ ";
+const LINE =
+  "PROFILAKTIKA ISHLARI OLIB BORILMOQDA ✦ TEZ ORADA ISHGA TUSHIRILADI ✦ ";
 
-function Ticker({ reverse, className }: { reverse?: boolean; className: string }) {
+function Ticker({
+  reverse,
+  className,
+}: {
+  reverse?: boolean;
+  className: string;
+}) {
   const text = LINE.repeat(4);
   return (
     <div className={`overflow-hidden whitespace-nowrap py-3 ${className}`}>
-      <div className={`inline-flex ${reverse ? "animate-marquee-reverse" : "animate-marquee"}`}>
+      <div
+        className={`inline-flex ${reverse ? "animate-marquee-reverse" : "animate-marquee"}`}
+      >
         <span>{text}</span>
         <span aria-hidden>{text}</span>
       </div>
@@ -70,7 +83,14 @@ function Ticker({ reverse, className }: { reverse?: boolean; className: string }
   );
 }
 
-function MaintenanceScreen({ isAdmin, onLogin }: { isAdmin: boolean; onLogin: () => void }) {
+function MaintenanceScreen({
+  isAdmin,
+  onLogin,
+}: {
+  isAdmin: boolean;
+  onLogin: () => void;
+}) {
+  const support = useSupport();
   return (
     <div className="fixed inset-0 z-[90] flex flex-col overflow-y-auto overflow-x-hidden bg-[#070d24] text-white">
       <div className="pointer-events-none absolute -left-40 -top-40 size-[520px] rounded-full bg-blue-600/30 blur-3xl" />
@@ -80,34 +100,46 @@ function MaintenanceScreen({ isAdmin, onLogin }: { isAdmin: boolean; onLogin: ()
 
       <main className="relative flex flex-1 flex-col items-center justify-center px-6 py-6 text-center">
         <Mechanic />
-        <h1 className="mt-2 max-w-4xl text-3xl font-extrabold leading-tight sm:text-5xl">Profilaktika ishlari olib borilmoqda</h1>
-        <p className="mt-4 max-w-xl text-lg text-blue-100/80 sm:text-xl">Tez orada ishga tushiriladi. Noqulaylik uchun uzr so‘raymiz!</p>
+        <h1 className="mt-2 max-w-4xl text-3xl font-extrabold leading-tight sm:text-5xl">
+          Profilaktika ishlari olib borilmoqda
+        </h1>
+        <p className="mt-4 max-w-xl text-lg text-blue-100/80 sm:text-xl">
+          Tez orada ishga tushiriladi. Noqulaylik uchun uzr so‘raymiz!
+        </p>
         <div className="mt-6 flex items-center gap-2" aria-hidden>
           {[0, 1, 2].map((i) => (
-            <span key={i} className="size-3 animate-bounce rounded-full bg-[#3d74ff]" style={{ animationDelay: `${i * 150}ms` }} />
+            <span
+              key={i}
+              className="size-3 animate-bounce rounded-full bg-[#3d74ff]"
+              style={{ animationDelay: `${i * 150}ms` }}
+            />
           ))}
         </div>
         <div className="mt-8 flex flex-wrap justify-center gap-3">
-          <a
-            href="https://t.me/Servisaiuz"
-            target="_blank"
-            rel="noreferrer"
-            className="rounded-xl bg-white/10 px-6 py-3 text-sm font-semibold ring-1 ring-white/20 transition hover:bg-white/20"
-          >
-            Savollar bo‘lsa: @Servisaiuz
-          </a>
+          <SupportLink className="rounded-xl bg-white/10 px-6 py-3 text-sm font-semibold ring-1 ring-white/20 transition hover:bg-white/20">
+            Savollar bo‘lsa: @{support}
+          </SupportLink>
           {isAdmin && (
-            <Link href="/admin" className="rounded-xl bg-[#1557ff] px-6 py-3 text-sm font-semibold transition hover:bg-[#0b3fd1]">
+            <Link
+              href="/admin"
+              className="rounded-xl bg-[#1557ff] px-6 py-3 text-sm font-semibold transition hover:bg-[#0b3fd1]"
+            >
               Admin panel → saytni yoqish
             </Link>
           )}
         </div>
       </main>
 
-      <Ticker reverse className="rotate-2 scale-105 bg-white/10 text-lg font-bold tracking-wide text-blue-100 backdrop-blur sm:text-2xl" />
+      <Ticker
+        reverse
+        className="rotate-2 scale-105 bg-white/10 text-lg font-bold tracking-wide text-blue-100 backdrop-blur sm:text-2xl"
+      />
 
       {!isAdmin && (
-        <button onClick={onLogin} className="absolute bottom-2 right-3 text-xs text-white/20 transition hover:text-white/60">
+        <button
+          onClick={onLogin}
+          className="absolute bottom-2 right-3 text-xs text-white/20 transition hover:text-white/60"
+        >
           Admin
         </button>
       )}
@@ -118,7 +150,12 @@ function MaintenanceScreen({ isAdmin, onLogin }: { isAdmin: boolean; onLogin: ()
 /** Usta bolg‘a bilan tishli g‘ildirakni tuzatmoqda: bolg‘a uradi, uchqun chiqadi, g‘ildiraklar aylanadi */
 function Mechanic() {
   return (
-    <svg viewBox="0 0 320 220" className="h-52 w-auto sm:h-64" role="img" aria-label="Usta ta’mirlash ishlarini olib bormoqda">
+    <svg
+      viewBox="0 0 320 220"
+      className="h-52 w-auto sm:h-64"
+      role="img"
+      aria-label="Usta ta’mirlash ishlarini olib bormoqda"
+    >
       {/* Orqadagi aylanuvchi g‘ildiraklar */}
       <g className="mt-gear-slow" style={{ transformOrigin: "250px 62px" }}>
         <Gear cx={250} cy={62} r={30} teeth={10} fill="#1e3a8a" />
@@ -130,7 +167,14 @@ function Mechanic() {
       </g>
 
       {/* Yer */}
-      <ellipse cx={160} cy={204} rx={140} ry={8} fill="#ffffff" opacity={0.08} />
+      <ellipse
+        cx={160}
+        cy={204}
+        rx={140}
+        ry={8}
+        fill="#ffffff"
+        opacity={0.08}
+      />
 
       {/* Sandal (anvil) va ustidagi singan g‘ildirak */}
       <path d="M190 165h70l-8 14h-54z" fill="#475569" />
@@ -143,7 +187,12 @@ function Mechanic() {
 
       {/* Uchqunlar — bolg‘a tekkan paytda */}
       <g className="mt-sparks" style={{ transformOrigin: "212px 124px" }}>
-        <path d="M212 124l-14-14M212 124l2-20M212 124l18-12M212 124l-20 2M212 124l22 4" stroke="#fde047" strokeWidth={3} strokeLinecap="round" />
+        <path
+          d="M212 124l-14-14M212 124l2-20M212 124l18-12M212 124l-20 2M212 124l22 4"
+          stroke="#fde047"
+          strokeWidth={3}
+          strokeLinecap="round"
+        />
         <circle cx={196} cy={108} r={2.5} fill="#fde047" />
         <circle cx={232} cy={110} r={2} fill="#fb923c" />
       </g>
@@ -158,14 +207,25 @@ function Mechanic() {
         {/* tana (kombinezon) */}
         <rect x={90} y={96} width={46} height={62} rx={14} fill="#2563eb" />
         <rect x={100} y={112} width={26} height={22} rx={4} fill="#1d4ed8" />
-        <path d="M98 96l8 20M128 96l-8 20" stroke="#fbbf24" strokeWidth={4} strokeLinecap="round" />
+        <path
+          d="M98 96l8 20M128 96l-8 20"
+          stroke="#fbbf24"
+          strokeWidth={4}
+          strokeLinecap="round"
+        />
         {/* chap qo‘l (bo‘sh) */}
         <rect x={80} y={104} width={12} height={40} rx={6} fill="#2563eb" />
         <circle cx={86} cy={146} r={6} fill="#fcd34d" />
         {/* bosh */}
         <circle cx={113} cy={76} r={18} fill="#fcd9b6" />
         <circle cx={119} cy={74} r={2} fill="#0f172a" />
-        <path d="M115 84q5 3 9 0" stroke="#0f172a" strokeWidth={2} fill="none" strokeLinecap="round" />
+        <path
+          d="M115 84q5 3 9 0"
+          stroke="#0f172a"
+          strokeWidth={2}
+          fill="none"
+          strokeLinecap="round"
+        />
         {/* kaska */}
         <path d="M93 72a20 20 0 0 1 40 0z" fill="#facc15" />
         <rect x={89} y={69} width={48} height={7} rx={3.5} fill="#eab308" />
@@ -184,7 +244,19 @@ function Mechanic() {
   );
 }
 
-function Gear({ cx, cy, r, teeth, fill }: { cx: number; cy: number; r: number; teeth: number; fill: string }) {
+function Gear({
+  cx,
+  cy,
+  r,
+  teeth,
+  fill,
+}: {
+  cx: number;
+  cy: number;
+  r: number;
+  teeth: number;
+  fill: string;
+}) {
   const tooth = r * 0.32;
   return (
     <g fill={fill}>

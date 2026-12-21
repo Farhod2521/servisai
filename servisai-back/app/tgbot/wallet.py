@@ -10,11 +10,12 @@ from sqlalchemy import select
 
 from .. import app_settings
 from ..config import settings
+from .. import integrations
 from ..database import SessionLocal
 from ..models import TopUp
 from ..topups import MAX_RECEIPT_SIZE, TopUpError, check_amount, submit_topup, topup_enabled
 from .states import TopUpFlow
-from .ui import LINE, SUPPORT_URL, b, cancel_kb, esc, get_user, grid, kb, nav, show, som
+from .ui import LINE, b, cancel_kb, esc, get_user, grid, kb, nav, show, som
 
 router = Router(name="wallet")
 
@@ -35,7 +36,7 @@ async def topup(call: CallbackQuery, state: FSMContext):
     if not topup_enabled() or not number:
         return await show(
             call, "💳 To'lov qabul qilish hozircha sozlanmagan.\nOperator bilan bog'laning.",
-            kb([b("💬 Operator", url=SUPPORT_URL)], nav()),
+            kb([b("💬 Operator", url=integrations.support_url())], nav()),
         )
     if call.data.startswith("topup:") and call.data[6:].isdigit():
         need = max(int(call.data[6:]), settings.topup_min_amount)

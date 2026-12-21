@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useAuth } from "../components/auth/AuthProvider";
 import { useDialog } from "../components/Dialogs";
 import {
   Bot,
@@ -33,6 +34,7 @@ type AdminRow = {
   added_at: string | null;
   registered: boolean;
   active: boolean;
+  support: boolean;
 };
 type BotRow = {
   name: string | null;
@@ -79,6 +81,8 @@ type Integrations = {
   other: KeyRow[];
   usd_rate: string;
   fragment_seed: boolean;
+  support_username: string;
+  support_is_default: boolean;
   restart_note: string | null;
 };
 type Check = { ok: boolean; text: string };
@@ -141,6 +145,7 @@ const initials = (name: string | null, fallback: string) =>
 
 export default function IntegrationsAdmin() {
   const { confirm, toast } = useDialog();
+  const { user: me } = useAuth();
   const [data, setData] = useState<Integrations | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>("telegram");
@@ -219,6 +224,23 @@ export default function IntegrationsAdmin() {
       `/admins/${a.telegram_id}`,
       { method: "DELETE" },
       "Admin olib tashlandi",
+    );
+    if (err) toast(err, "error");
+  };
+
+  const setSupport = async (a: AdminRow) => {
+    if (a.support) return;
+    if (!a.username) {
+      toast(
+        "Bu adminning Telegram username’i yo‘q — avval Telegram’da username qo‘yib, botga /start bossin",
+        "error",
+      );
+      return;
+    }
+    const err = await run(
+      `/admins/${a.telegram_id}/support`,
+      { method: "PUT" },
+      `Endi saytdagi «Admin / Yordam» havolasi @${a.username} ga olib boradi`,
     );
     if (err) toast(err, "error");
   };
@@ -478,7 +500,7 @@ export default function IntegrationsAdmin() {
           <Section
             icon={<Users className="size-5" />}
             title="Telegram adminlari"
-            hint="Admin panel va botdagi admin bo‘limiga kirish huquqi"
+            hint={`Admin panel va botdagi admin bo‘limiga kirish huquqi · Saytdagi «Admin» havolasi: @${data.support_username}${data.support_is_default ? " (standart)" : ""}`}
             action={
               <AddButton onClick={() => setModal({ kind: "admin" })}>
                 Admin qo‘shish
@@ -492,6 +514,7 @@ export default function IntegrationsAdmin() {
                 "Telegram ID",
                 "Username",
                 "Rol",
+                "Yordam (saytda)",
                 "Ulangan sana",
                 "Holat",
                 "",
@@ -534,6 +557,30 @@ export default function IntegrationsAdmin() {
                       <Pill tone="blue">Admin</Pill>
                     )}
                   </Td>
+                  <Td>
+                    <button
+                      onClick={() => setSupport(a)}
+                      title={
+                        a.support
+                          ? "Sayt pastidagi «Admin» va botdagi «Operator» tugmasi shu adminga olib boradi"
+                          : "Bosing — yordam uchun shu admin ko‘rsatiladi"
+                      }
+                      className={`flex items-center gap-2 whitespace-nowrap rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
+                        a.support
+                          ? "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200"
+                          : "text-slate-500 ring-1 ring-slate-200 hover:bg-slate-50"
+                      }`}
+                    >
+                      <span
+                        className={`grid size-4 place-items-center rounded-full ring-2 ${a.support ? "bg-emerald-500 ring-emerald-500" : "ring-slate-300"}`}
+                      >
+                        {a.support && (
+                          <span className="size-1.5 rounded-full bg-white" />
+                        )}
+                      </span>
+                      {a.support ? "💬 Yordam uchun" : "Tanlash"}
+                    </button>
+                  </Td>
                   <Td muted>{date(a.added_at)}</Td>
                   <Td>
                     <Status
@@ -542,21 +589,21 @@ export default function IntegrationsAdmin() {
                     />
                   </Td>
                   <Td right>
-                    {a.source === "panel" ? (
+                    {me?.telegram_id === a.telegram_id ? (
+                      <span
+                        title="O‘zingizni o‘chira olmaysiz"
+                        className="cursor-help px-2 text-xs text-slate-400"
+                      >
+                        Siz
+                      </span>
+                    ) : (
                       <IconBtn
-                        label="Olib tashlash"
+                        label="Adminlikdan olib tashlash"
                         danger
                         onClick={() => removeAdmin(a)}
                       >
                         <Trash className="size-4" />
                       </IconBtn>
-                    ) : (
-                      <span
-                        title=".env dagi ADMIN_TELEGRAM_IDS — paneldan o‘chirilmaydi"
-                        className="cursor-help px-2 text-xs text-slate-400"
-                      >
-                        🔒 .env
-                      </span>
                     )}
                   </Td>
                 </tr>

@@ -7,6 +7,8 @@ Maxfiy qiymatlar (token, API kalitlar) SECRET_KEY dan olingan kalit bilan shifrl
 Kalitlar:
   env:<maydon>   — {"v": qiymat (maxfiy bo'lsa "enc:…"), "at": ISO vaqt}
   integ:admins   — paneldan qo'shilgan adminlar [{"id": 123, "at": ISO}]
+  integ:admins_removed — paneldan o'chirilgan .env adminlari [123, …]
+  integ:support  — «Yordam» havolasi qaysi adminga olib boradi: {"id": 123, "username": "Servisaiuz"}
   integ:groups   — Telegram guruhlar/kanallar [{"chat", "title", "username", "type", "members", "purposes", "at", "ok", "status", "error"}]
                    purposes: "posts" — mahsulot e'lonlari, "orders" — buyurtma / to'lov xabarlari
 """
@@ -51,7 +53,8 @@ REFRESH_EVERY = 10
 ENV = {f: getattr(settings, f) for f in [*FIELDS, "admin_telegram_ids", "telegram_admin_chat_id", "telegram_post_chats"]}
 
 _fernet = Fernet(base64.urlsafe_b64encode(hashlib.sha256(f"servisai-integrations:{settings.secret_key}".encode()).digest()))
-_state: dict = {"overrides": {}, "admins": [], "groups": []}
+_state: dict = {"overrides": {}, "admins": [], "groups": [], "removed": [], "support": {}}
+DEFAULT_SUPPORT = "Servisaiuz"
 
 
 def now_iso() -> str:
@@ -90,7 +93,8 @@ async def _rows() -> dict[str, str]:
     async with SessionLocal() as session:
         rows = await session.execute(
             select(AppSetting.key, AppSetting.value).where(
-                AppSetting.key.like("env:%") | AppSetting.key.in_(("integ:admins", "integ:groups"))
+                AppSetting.key.like("env:%")
+                | AppSetting.key.in_(("integ:admins", "integ:groups", "integ:admins_removed", "integ:support"))
             )
         )
         return dict(rows.all())
@@ -126,7 +130,8 @@ def _apply(rows: dict[str, str]) -> None:
 
     admins = _load_json(rows.get("integ:admins"))
     groups = _load_json(rows.get("integ:groups"))
-    ids = _split(ENV["admin_telegram_ids"]) + [str(a["id"]) for a in admins if a.get("id")]
+    removed = {str(i) for i in _load_json(rows.get("integ:admins_removed"))}
+    ids = [i for i in _split(ENV["admin_telegram_ids"]) if i not in removed] + [str(a["id"]) for a in admins if a.get("id")]
     settings.admin_telegram_ids = ",".join(dict.fromkeys(ids))
     order_chats = [g["chat"] for g in groups if "orders" in (g.get("purposes") or [])]
     settings.telegram_admin_chat_id = ",".join(dict.fromkeys(_split(ENV["telegram_admin_chat_id"]) + order_chats))
@@ -134,7 +139,12 @@ def _apply(rows: dict[str, str]) -> None:
     for name, attr in vars(Settings).items():
         if isinstance(attr, cached_property):
             settings.__dict__.pop(name, None)
-    _state.update(overrides=overrides, admins=admins, groups=groups)
+    try:
+        support = json.loads(rows.get("integ:support") or "{}")
+    except ValueError:
+        support = {}
+    _state.update(overrides=overrides, admins=admins, groups=groups, removed=[int(i) for i in removed if i.lstrip("-").isdigit()],
+                  support=support if isinstance(support, dict) else {})
 
 
 async def refresh() -> None:
@@ -147,6 +157,23 @@ def overrides() -> dict:
 
 def panel_admins() -> list[dict]:
     return _state["admins"]
+
+
+def removed_admins() -> list[int]:
+    return _state["removed"]
+
+
+def support() -> dict:
+    return _state["support"]
+
+
+def support_username() -> str:
+    """Sayt pastidagi va botdagi «Yordam» havolasi uchun username (@ siz)."""
+    return (_state["support"] or {}).get("username") or DEFAULT_SUPPORT
+
+
+def support_url() -> str:
+    return f"https://t.me/{support_username()}"
 
 
 def groups() -> list[dict]:
@@ -210,6 +237,16 @@ async def set_field(field: str, value: str | None) -> None:
 
 async def save_admins(admins: list[dict]) -> None:
     await _put("integ:admins", json.dumps(admins))
+    await refresh()
+
+
+async def save_removed(ids: list[int]) -> None:
+    await _put("integ:admins_removed", json.dumps(sorted(set(ids))))
+    await refresh()
+
+
+async def save_support(value: dict | None) -> None:
+    await _put("integ:support", json.dumps(value) if value else None)
     await refresh()
 
 

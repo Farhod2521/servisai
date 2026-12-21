@@ -51,6 +51,7 @@ class AdminRow(BaseModel):
     added_at: str | None
     registered: bool
     active: bool
+    support: bool
 
 
 class BotRow(BaseModel):
@@ -102,6 +103,8 @@ class Integrations(BaseModel):
     usd_rate: str
     fragment_seed: bool
     restart_note: str | None
+    support_username: str
+    support_is_default: bool
 
 
 class AddAdmin(BaseModel):
@@ -182,7 +185,9 @@ async def _bot_row() -> BotRow:
 
 
 async def _admins(session) -> list[AdminRow]:
-    env_ids = [int(i) for i in integrations._split(integrations.ENV["admin_telegram_ids"]) if i.lstrip("-").isdigit()]
+    removed = set(integrations.removed_admins())
+    env_ids = [int(i) for i in integrations._split(integrations.ENV["admin_telegram_ids"]) if i.lstrip("-").isdigit() and int(i) not in removed]
+    support_id = integrations.support().get("id")
     panel = {int(a["id"]): a for a in integrations.panel_admins()}
     ids = list(dict.fromkeys(env_ids + list(panel)))
     users = {u.telegram_id: u for u in (await session.scalars(select(User).where(User.telegram_id.in_(ids)))).all()} if ids else {}
@@ -193,7 +198,7 @@ async def _admins(session) -> list[AdminRow]:
             telegram_id=i, name=u.full_name if u else None, username=u.telegram_username if u else None,
             role="owner" if i in env_ids else "admin", source="env" if i in env_ids else "panel",
             added_at=(panel.get(i) or {}).get("at") or (u.created_at.isoformat() if u else None),
-            registered=u is not None, active=bool(u and u.is_active) or u is None,
+            registered=u is not None, active=bool(u and u.is_active) or u is None, support=support_id == i,
         ))
     return rows
 
@@ -213,6 +218,8 @@ async def _state(session) -> Integrations:
         usd_rate=await app_settings.get("usd_rate", ""),
         fragment_seed=bool(settings.fragment_seed),
         restart_note=restart,
+        support_username=integrations.support_username(),
+        support_is_default=not integrations.support().get("username"),
     )
 
 
@@ -257,17 +264,50 @@ async def add_admin(data: AddAdmin, me: AdminUser, session: SessionDep):
         tid = user.telegram_id
     if tid in settings.admin_telegram_id_list:
         raise HTTPException(status.HTTP_409_CONFLICT, "Bu foydalanuvchi allaqachon admin")
+    if tid in integrations.removed_admins():  # oldin o'chirilgan .env admini — qayta tiklanadi
+        await integrations.save_removed([i for i in integrations.removed_admins() if i != tid])
+        return await _state(session)
     await integrations.save_admins([*integrations.panel_admins(), {"id": tid, "at": integrations.now_iso(), "by": me.id}])
     return await _state(session)
 
 
 @router.delete("/admins/{telegram_id}", response_model=Integrations)
 async def remove_admin(telegram_id: int, me: AdminUser, session: SessionDep):
-    if telegram_id not in {int(a["id"]) for a in integrations.panel_admins()}:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Asosiy admin .env da (ADMIN_TELEGRAM_IDS) — paneldan o'chirib bo'lmaydi")
+    if telegram_id not in settings.admin_telegram_id_list:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Bunday admin yo'q")
     if me.telegram_id == telegram_id:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "O'zingizni adminlikdan olib tashlay olmaysiz")
-    await integrations.save_admins([a for a in integrations.panel_admins() if int(a["id"]) != telegram_id])
+    if len(settings.admin_telegram_id_list) <= 1:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Kamida bitta admin qolishi kerak")
+    panel = integrations.panel_admins()
+    if any(int(a["id"]) == telegram_id for a in panel):
+        await integrations.save_admins([a for a in panel if int(a["id"]) != telegram_id])
+    else:  # .env dagi admin — o'chirilganlar ro'yxatiga
+        await integrations.save_removed([*integrations.removed_admins(), telegram_id])
+    if integrations.support().get("id") == telegram_id:
+        await integrations.save_support(None)  # yordam standart (@Servisaiuz) ga qaytadi
+    return await _state(session)
+
+
+@router.put("/admins/{telegram_id}/support", response_model=Integrations)
+async def set_support(telegram_id: int, _: AdminUser, session: SessionDep):
+    """Sayt pastidagi va botdagi «Yordam / Admin» havolasi shu adminga olib boradi."""
+    if telegram_id not in settings.admin_telegram_id_list:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Bunday admin yo'q")
+    user = await session.scalar(select(User).where(User.telegram_id == telegram_id))
+    if user is None or not user.telegram_username:
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST,
+            "Bu adminning Telegram username'i yo'q (yoki u botga kirmagan) — havola ishlamaydi. "
+            "Telegram sozlamalarida username qo'yib, botga /start bossin.",
+        )
+    await integrations.save_support({"id": telegram_id, "username": user.telegram_username})
+    return await _state(session)
+
+
+@router.delete("/support", response_model=Integrations)
+async def reset_support(_: AdminUser, session: SessionDep):
+    await integrations.save_support(None)
     return await _state(session)
 
 

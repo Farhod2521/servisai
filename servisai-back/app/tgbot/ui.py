@@ -15,7 +15,6 @@ from ..referrals import notify_referral
 
 LINE = "━━━━━━━━━━━━━━━━━━"
 BRAND = "ServisAI"
-SUPPORT_URL = "https://t.me/Servisaiuz"
 
 STATUS = {
     OrderStatus.pending: "⏳ To'lov kutilmoqda",

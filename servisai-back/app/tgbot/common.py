@@ -12,11 +12,12 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import selectinload
 
 from ..accounts import AccountConflict, upsert_telegram_user
+from .. import integrations
 from ..database import SessionLocal
 from ..models import Order, OrderStatus, TelegramLoginSession, TelegramLoginStatus, User
 from ..notify import duration_label
 from ..referrals import bot_link, ensure_code, friends_count, grant_rewards, notify_grants, notify_referral
-from .ui import BRAND, LINE, STATUS, SUPPORT_URL, b, esc, get_user, is_admin, kb, nav, pager, show, site_url, som
+from .ui import BRAND, LINE, STATUS, b, esc, get_user, is_admin, kb, nav, pager, show, site_url, som
 
 router = Router(name="common")
 
@@ -353,7 +354,7 @@ async def help_(call: CallbackQuery):
         "🌐 Bot va servisai.uz saytida hisobingiz <b>bitta</b>: balans va buyurtmalar ikkalasida ham ko'rinadi.\n"
         "❗️ Mahsulot berilmasa, pul hisobingizga avtomatik qaytadi."
     )
-    await show(call, text, kb([b("💬 Operator bilan bog'lanish", url=SUPPORT_URL, style="primary")], nav()))
+    await show(call, text, kb([b("💬 Operator bilan bog'lanish", url=integrations.support_url(), style="primary")], nav()))
 
 
 __all__ = ["router", "order_text", "send_home", "duration_label"]

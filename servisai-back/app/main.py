@@ -28,6 +28,9 @@ async def lifespan(_: FastAPI):
     if moonum.enabled():
         tasks.append(asyncio.create_task(moonum.run_sync(settings.moonum_sync_seconds)))
         tasks.append(asyncio.create_task(moonum.run_worker()))
+    else:
+        # Kalit olib tashlangan — oldin qo‘shilgan raqamlar saytda qolib, sotilib ketmasin
+        await moonum.hide_all()
     yield
     for task in tasks:
         task.cancel()

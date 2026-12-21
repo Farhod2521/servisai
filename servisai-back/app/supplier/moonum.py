@@ -189,6 +189,17 @@ async def sync(session: AsyncSession) -> dict:
     return result
 
 
+async def hide_all() -> None:
+    """Moonum o‘chirilganda: barcha raqamlarni yashiradi. Kalit qaytarilsa, sinxronlash ularni yana chiqaradi."""
+    async with SessionLocal() as session:
+        products = (await session.scalars(select(Product).where(Product.source == SOURCE, Product.is_active))).all()
+        for p in products:
+            p.is_active, p.supplier_meta = False, {**p.supplier_meta, "gone": True}
+        await session.commit()
+    if products:
+        log.info("Moonum o‘chiq: %d ta raqam yashirildi", len(products))
+
+
 async def run_sync(interval: int) -> None:
     while True:
         try:

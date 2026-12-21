@@ -552,3 +552,10 @@ body {
     transform: translateY(12px) scale(0.96);
   }
 }
+
+/* Admin: telefonda chap menyu chiqishi */
+@keyframes slide-in {
+  from {
+    transform: translateX(-100%);
+  }
+}

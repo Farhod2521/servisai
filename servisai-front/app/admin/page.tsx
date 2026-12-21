@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import Header from "../components/Header";
 import AdminPanel from "./AdminPanel";
 
 export const metadata: Metadata = {
@@ -8,15 +7,11 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
+// Admin panel o‘z sarlavhasi va chap menyusi bilan butun ekranni egallaydi (saytning umumiy sarlavhasisiz)
 export default function AdminPage() {
   return (
-    <>
-      <Header />
-      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-8 sm:px-6">
-        <Suspense fallback={<div className="h-96 animate-pulse rounded-3xl bg-white" />}>
-          <AdminPanel />
-        </Suspense>
-      </main>
-    </>
+    <Suspense fallback={<div className="min-h-screen animate-pulse bg-white" />}>
+      <AdminPanel />
+    </Suspense>
   );
 }

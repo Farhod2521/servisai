@@ -98,8 +98,8 @@ export function SalesChart({ data, metric }: { data: DayPoint[]; metric: Metric 
   const id = useId();
   const wrap = useRef<HTMLDivElement>(null);
   const [hover, setHover] = useState<number | null>(null);
-  const W = 600;
-  const H = 290;
+  const W = 900;
+  const H = 320;
   const P = { top: 14, right: 16, bottom: 30, left: 46 };
   const innerW = W - P.left - P.right;
   const innerH = H - P.top - P.bottom;

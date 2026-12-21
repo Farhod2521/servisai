@@ -388,3 +388,45 @@ export const Megaphone = (p: IconProps) => (
     <path d="M11.6 16.8a3 3 0 1 1-5.8-1.6" />
   </Base>
 );
+
+export const Home = (p: IconProps) => (
+  <Base {...p}>
+    <path d="M3 10.5 12 3l9 7.5" />
+    <path d="M5 9.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.5" />
+  </Base>
+);
+
+export const Calendar = (p: IconProps) => (
+  <Base {...p}>
+    <rect x="3" y="5" width="18" height="16" rx="2" />
+    <path d="M16 3v4M8 3v4M3 10h18" />
+  </Base>
+);
+
+export const Sparkles = (p: IconProps) => (
+  <Base {...p}>
+    <path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z" />
+    <path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z" />
+  </Base>
+);
+
+export const TrendUp = (p: IconProps) => (
+  <Base {...p}>
+    <path d="m3 17 6-6 4 4 8-8" />
+    <path d="M15 7h6v6" />
+  </Base>
+);
+
+export const TrendDown = (p: IconProps) => (
+  <Base {...p}>
+    <path d="m3 7 6 6 4-4 8 8" />
+    <path d="M15 17h6v-6" />
+  </Base>
+);
+
+export const Power = (p: IconProps) => (
+  <Base {...p}>
+    <path d="M12 3v9" />
+    <path d="M6.4 6.4a8 8 0 1 0 11.2 0" />
+  </Base>
+);

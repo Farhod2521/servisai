@@ -91,7 +91,7 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
 
   return (
     <AuthContext.Provider value={value}>
-      <MaintenanceGate user={user} loading={loading} onLogin={() => setLogin({})}>
+      <MaintenanceGate user={user} onLogin={() => setLogin({})}>
         {children}
       </MaintenanceGate>
       {login && (

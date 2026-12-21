@@ -61,6 +61,7 @@ async def stats(_: AdminUser, session: SessionDep):
     ).one()
     topups_pending = await session.scalar(select(func.count(TopUp.id)).where(TopUp.status == TopUpStatus.pending))
     suggestions_new = await session.scalar(select(func.count(Suggestion.id)).where(Suggestion.reply.is_(None)))
+    by_status = (await session.execute(select(Order.status, func.count(Order.id)).group_by(Order.status))).all()
     return AdminStats(
         users_total=users_total,
         users_new_7d=users_new,
@@ -72,11 +73,12 @@ async def stats(_: AdminUser, session: SessionDep):
         revenue_30d=revenue_month,
         topups_pending=topups_pending or 0,
         suggestions_new=suggestions_new or 0,
+        orders_by_status={st.value: n for st, n in by_status},
     )
 
 
 @router.get("/charts", response_model=list[DayPoint])
-async def charts(_: AdminUser, session: SessionDep, days: int = Query(default=14, ge=7, le=60)):
+async def charts(_: AdminUser, session: SessionDep, days: int = Query(default=14, ge=7, le=120)):
     """Kunlik sotuv: tushum va buyurtmalar soni (lokal vaqt bo'yicha)."""
     now = datetime.now(timezone.utc).astimezone()
     start = (now - timedelta(days=days - 1)).replace(hour=0, minute=0, second=0, microsecond=0)
@@ -93,11 +95,19 @@ async def charts(_: AdminUser, session: SessionDep, days: int = Query(default=14
         )
     ).all()
     by_day = {str(day): (int(rev), int(cnt)) for day, rev, cnt in rows}
+    user_rows = (
+        await session.execute(
+            select(func.date(User.created_at).label("day"), func.count(User.id))
+            .where(User.created_at >= start)
+            .group_by("day")
+        )
+    ).all()
+    users_by_day = {str(day): int(n) for day, n in user_rows}
     out = []
     for i in range(days):
-        d = (start + timedelta(days=i)).date()
-        rev, cnt = by_day.get(d.isoformat(), (0, 0))
-        out.append(DayPoint(date=d.isoformat(), revenue=rev, orders=cnt))
+        d = (start + timedelta(days=i)).date().isoformat()
+        rev, cnt = by_day.get(d, (0, 0))
+        out.append(DayPoint(date=d, revenue=rev, orders=cnt, users=users_by_day.get(d, 0)))
     return out
 
 

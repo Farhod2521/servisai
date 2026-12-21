@@ -170,6 +170,7 @@ class DayPoint(BaseModel):
     date: str
     revenue: int
     orders: int
+    users: int = 0
 
 
 class AdminStats(BaseModel):
@@ -184,6 +185,8 @@ class AdminStats(BaseModel):
     revenue_30d: int
     topups_pending: int
     suggestions_new: int
+    # Barcha buyurtmalar holatlar bo'yicha: {"completed": 5, ...}
+    orders_by_status: dict[str, int] = {}
 
 
 class AdminUserOut(BaseModel):

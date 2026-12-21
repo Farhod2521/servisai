@@ -167,6 +167,8 @@ export type DayPoint = {
   date: string;
   revenue: number;
   orders: number;
+  /** Shu kuni ro‘yxatdan o‘tganlar */
+  users: number;
 };
 
 export type AdminStats = {
@@ -181,6 +183,8 @@ export type AdminStats = {
   topups_pending: number;
   /** Javob berilmagan takliflar */
   suggestions_new: number;
+  /** Barcha buyurtmalar holatlar bo‘yicha */
+  orders_by_status: Partial<Record<OrderStatus, number>>;
 };
 
 export type AdminOrder = Order & {

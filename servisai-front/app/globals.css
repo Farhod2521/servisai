@@ -462,3 +462,80 @@ body {
 .animate-marquee-reverse {
   animation: marquee 22s linear infinite reverse;
 }
+
+/* Profilaktika: usta bolg‘a bilan uradi */
+@keyframes mt-hammer {
+  0%,
+  100% {
+    transform: rotate(-45deg);
+  }
+  50% {
+    transform: rotate(-55deg);
+  }
+  72% {
+    transform: rotate(18deg);
+  }
+  82% {
+    transform: rotate(10deg);
+  }
+}
+@keyframes mt-sparks {
+  0%,
+  70%,
+  92%,
+  100% {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  76% {
+    opacity: 1;
+    transform: scale(1.15);
+  }
+}
+@keyframes mt-hit {
+  0%,
+  70%,
+  100% {
+    transform: scale(1);
+  }
+  76% {
+    transform: scale(0.9, 0.8);
+  }
+}
+@keyframes mt-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.mt-hammer {
+  animation: mt-hammer 1.1s ease-in-out infinite;
+}
+.mt-sparks {
+  animation: mt-sparks 1.1s ease-out infinite;
+}
+.mt-gear-hit {
+  animation: mt-hit 1.1s ease-out infinite;
+}
+.mt-gear-slow {
+  animation: mt-spin 9s linear infinite;
+}
+.mt-gear-fast {
+  animation: mt-spin 4.5s linear infinite reverse;
+}
+
+/* Dashboard: qo‘l silkitish 👋 */
+@keyframes wave {
+  0%,
+  60%,
+  100% {
+    transform: rotate(0);
+  }
+  10%,
+  30% {
+    transform: rotate(16deg);
+  }
+  20%,
+  40% {
+    transform: rotate(-8deg);
+  }
+}

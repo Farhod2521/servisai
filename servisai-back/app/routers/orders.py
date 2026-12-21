@@ -2,6 +2,7 @@ from fastapi import APIRouter, BackgroundTasks, HTTPException, Query, status
 from sqlalchemy import func, select
 from sqlalchemy.orm import selectinload
 
+from ..accounts import is_configured_admin
 from ..deps import AdminUser, CurrentUser, SessionDep
 from ..models import Order, OrderEvent, OrderStatus, Product, TransactionType, User
 from ..notify import notify_order_created, notify_order_status
@@ -18,6 +19,7 @@ from ..stock import give_back, was_auto_delivered
 from ..supplier import moonum
 from ..supplier import fragment
 from ..supplier.fulfill import fulfill
+from . import site
 from ..wallet import change_balance
 
 router = APIRouter(prefix="/orders", tags=["orders"])
@@ -36,6 +38,8 @@ async def _get_order(session: SessionDep, order_id: int, user_id: int | None = N
 
 @router.post("", response_model=OrderDetailOut, status_code=status.HTTP_201_CREATED)
 async def create_order(data: OrderCreate, user: CurrentUser, session: SessionDep, background: BackgroundTasks):
+    if not is_configured_admin(user) and await site.maintenance_on():
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "Saytda profilaktika ishlari olib borilmoqda. Tez orada ishga tushiriladi.")
     product = await session.get(Product, data.product_id)
     if product is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Mahsulot topilmadi")

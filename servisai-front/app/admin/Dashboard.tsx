@@ -58,6 +58,8 @@ export default function Dashboard({
         </button>
       </div>
 
+      <SiteSwitch />
+
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Stat
           icon={<Wallet className="size-5" />}
@@ -202,6 +204,69 @@ function Stat({ icon, tone, label, value, hint }: { icon: ReactNode; tone: strin
       </div>
       <p className="mt-3 text-2xl font-extrabold tracking-tight">{value}</p>
       <p className="mt-1 text-xs text-slate-500">{hint}</p>
+    </div>
+  );
+}
+
+/** Saytni o‘chirish (profilaktika rejimi) / yoqish */
+function SiteSwitch() {
+  const [on, setOn] = useState<boolean | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    api<{ maintenance: boolean }>("/site/status")
+      .then((s) => setOn(!s.maintenance))
+      .catch((e: Error) => setError(e.message));
+  }, []);
+
+  const toggle = async () => {
+    if (on === null) return;
+    if (on && !confirm("Saytni o‘chirasizmi? Mehmonlarga faqat «Profilaktika ishlari olib borilmoqda» sahifasi ko‘rinadi.")) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const s = await api<{ maintenance: boolean }>("/admin/site/maintenance", { method: "PUT", json: { maintenance: on } });
+      setOn(!s.maintenance);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (on === null && !error) return <div className="h-[76px] animate-pulse rounded-3xl bg-white" />;
+
+  return (
+    <div
+      className={`flex flex-wrap items-center justify-between gap-4 rounded-3xl p-5 ring-1 ${
+        on ? "bg-white ring-slate-100" : "bg-rose-50 ring-rose-200"
+      }`}
+    >
+      <div className="flex items-center gap-3">
+        <span className="relative flex size-3">
+          {on && <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-400 opacity-75" />}
+          <span className={`relative inline-flex size-3 rounded-full ${on ? "bg-emerald-500" : "bg-rose-500"}`} />
+        </span>
+        <div>
+          <p className="font-semibold">Sayt holati: {on ? "Ishlayapti" : "O‘chirilgan (profilaktika)"}</p>
+          <p className="text-sm text-slate-500">
+            {on
+              ? "O‘chirsangiz, mehmonlarga faqat «Profilaktika ishlari olib borilmoqda» sahifasi chiqadi."
+              : "Mehmonlar saytni ko‘ra olmaydi, buyurtma qabul qilinmaydi. Siz (admin) saytni ko‘rasiz."}
+          </p>
+          {error && <p className="mt-1 text-sm text-rose-600">{error}</p>}
+        </div>
+      </div>
+      <button
+        onClick={toggle}
+        disabled={busy || on === null}
+        className={`rounded-xl px-5 py-2.5 text-sm font-semibold text-white shadow-md transition disabled:opacity-60 ${
+          on ? "bg-rose-600 shadow-rose-600/25 hover:bg-rose-700" : "bg-emerald-600 shadow-emerald-600/25 hover:bg-emerald-700"
+        }`}
+      >
+        {busy ? "Kuting…" : on ? "⏻ Saytni o‘chirish" : "⏻ Saytni yoqish"}
+      </button>
     </div>
   );
 }

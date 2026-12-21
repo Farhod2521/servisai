@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { api, ApiError, refStore, tokenStore, type User } from "../../lib/api";
 import LoginModal from "./LoginModal";
+import MaintenanceGate from "../MaintenanceGate";
 
 type LoginOptions = {
   /** Kirgandan keyin bajariladigan amal (masalan, buyurtma berish) */
@@ -90,7 +91,9 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
 
   return (
     <AuthContext.Provider value={value}>
-      {children}
+      <MaintenanceGate user={user} loading={loading} onLogin={() => setLogin({})}>
+        {children}
+      </MaintenanceGate>
       {login && (
         <LoginModal
           link={login.link}

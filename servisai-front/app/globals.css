@@ -446,3 +446,19 @@ body {
 .dark body [class*="to-[#d"]:not(.keep-light, .keep-light *) {
   --tw-gradient-to: #1a2647;
 }
+
+/* Profilaktika sahifasi: aylanib turuvchi katta yozuv */
+@keyframes marquee {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+.animate-marquee {
+  animation: marquee 18s linear infinite;
+}
+.animate-marquee-reverse {
+  animation: marquee 22s linear infinite reverse;
+}

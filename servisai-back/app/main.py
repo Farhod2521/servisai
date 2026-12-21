@@ -13,7 +13,7 @@ from . import brand_logos
 mimetypes.add_type("image/webp", ".webp")
 from .config import settings
 from .logos import PUBLIC_FOLDERS, media_dir
-from .routers import admin, announcements, auth, orders, products, referrals, suggestions, supplier, users, wallet
+from .routers import admin, announcements, auth, orders, products, referrals, site, suggestions, supplier, users, wallet
 from .supplier import client as supplier_client
 from .supplier import fragment, moonum
 from .supplier.sync import run_forever as supplier_sync_forever
@@ -68,6 +68,8 @@ api.include_router(suggestions.admin_router)
 api.include_router(announcements.router)
 api.include_router(announcements.admin_router)
 api.include_router(supplier.router)
+api.include_router(site.router)
+api.include_router(site.admin_router)
 
 
 @api.get("/health", tags=["system"])

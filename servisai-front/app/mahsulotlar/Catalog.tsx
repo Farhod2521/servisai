@@ -1,34 +1,128 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import Header from "../components/Header";
-import { Cart, ChevronDown, ChevronRight, Grid, Heart, ListIcon, Star } from "../components/icons";
+import { Cart, ChevronDown, ChevronRight, Close, Filter, Grid, Heart, ListIcon, Search, Star } from "../components/icons";
 import type { ProductCategory } from "../lib/api";
+import { useFavs } from "../lib/favs";
 import { useProducts } from "../lib/products";
 import { badgeStyles, bannerLogos, brandLogo, catalogCategories, type CatalogProduct, discountPercent, durationText, formatCount, formatPrice, isSoldOut, productTypes, sellers, stockLabel, toCatalogProduct } from "./catalog-data";
+import FragmentResults, { FRAGMENT_KINDS, FRAGMENT_SORTS, type FragmentFilter, type FragmentKind, type FragmentSort } from "./FragmentResults";
 
 const sortOptions = [
   { id: "popular", label: "Ommabop" },
   { id: "cheap", label: "Arzonroq" },
   { id: "expensive", label: "Qimmatroq" },
+  { id: "sold", label: "Ko‘p sotilgan" },
+  { id: "discount", label: "Chegirma bo‘yicha" },
 ] as const;
 type SortId = (typeof sortOptions)[number]["id"];
+type Section = "services" | "fragment";
+type View = "grid" | "compact" | "list";
+type Unit = "all" | "month" | "day" | "item";
+
+const UNITS: { id: Unit; label: string }[] = [
+  { id: "all", label: "Barchasi" },
+  { id: "month", label: "Oylik" },
+  { id: "day", label: "Kunlik" },
+  { id: "item", label: "Bir martalik" },
+];
+const PRICE_CHIPS: { label: string; min: number | null; max: number | null }[] = [
+  { label: "50 minggacha", min: null, max: 50_000 },
+  { label: "50–200 ming", min: 50_000, max: 200_000 },
+  { label: "200 ming – 1 mln", min: 200_000, max: 1_000_000 },
+  { label: "1 mln dan", min: 1_000_000, max: null },
+];
+const VIEWS: { id: View; label: string; icon: ReactNode }[] = [
+  { id: "grid", label: "Katta kartalar", icon: <Grid className="size-4" /> },
+  {
+    id: "compact",
+    label: "Ixcham kartalar",
+    icon: (
+      <svg viewBox="0 0 24 24" fill="currentColor" className="size-4" aria-hidden="true">
+        {[3, 10, 17].flatMap((y) => [3, 10, 17].map((x) => <rect key={`${x}-${y}`} x={x} y={y} width="4.5" height="4.5" rx="1.2" />))}
+      </svg>
+    ),
+  },
+  { id: "list", label: "Ro‘yxat", icon: <ListIcon className="size-4" /> },
+];
 
 // Katalogda yuzlab mahsulot bor — kartochkalar bo‘lib-bo‘lib chiqariladi
 const PAGE_SIZE = 60;
+const BRANDS_SHOWN = 12;
+
+// Yon panel faqat katta ekranda chiziladi: yashirin (display:none) nusxadagi SVG logolar
+// (Gemini gradienti) sahifadagi boshqa logolarni buzmasligi uchun
+const LG = "(min-width: 1024px)";
+function useIsLg() {
+  return useSyncExternalStore(
+    (cb) => {
+      const m = matchMedia(LG);
+      m.addEventListener("change", cb);
+      return () => m.removeEventListener("change", cb);
+    },
+    () => matchMedia(LG).matches,
+    () => false,
+  );
+}
+
+const num = (s: string) => {
+  const n = Number(s.replace(/\D/g, ""));
+  return s.trim() && Number.isFinite(n) ? n : null;
+};
 
 export default function Catalog() {
+  const params = useSearchParams();
   const { products: apiProducts, error, loading } = useProducts();
-  const [query, setQuery] = useState("");
+
+  const [section, setSection] = useState<Section>(params.get("bolim") === "fragment" ? "fragment" : "services");
+  const [query, setQuery] = useState(params.get("q") ?? "");
   const [category, setCategory] = useState<ProductCategory | "all">("all");
   const [brand, setBrand] = useState<string | null>(null);
+  const [brandQuery, setBrandQuery] = useState("");
+  const [allBrands, setAllBrands] = useState(false);
   const [sort, setSort] = useState<SortId>("popular");
-  const [view, setView] = useState<"grid" | "list">("grid");
-  const [favorites, setFavorites] = useState<Set<string>>(new Set());
+  const [view, setView] = useState<View>("grid");
+  const [minText, setMinText] = useState("");
+  const [maxText, setMaxText] = useState("");
+  const [unit, setUnit] = useState<Unit>("all");
+  const [onlyStock, setOnlyStock] = useState(false);
+  const [onlySale, setOnlySale] = useState(false);
+  const [onlyFavs, setOnlyFavs] = useState(false);
+  const [drawer, setDrawer] = useState(false);
+  const isLg = useIsLg();
+
+  // Fragment bo‘limi
+  const initialKind = params.get("tur");
+  const [fKind, setFKind] = useState<FragmentKind>(FRAGMENT_KINDS.some((k) => k.id === initialKind) ? (initialKind as FragmentKind) : "username");
+  const [fFilter, setFFilter] = useState<FragmentFilter>("sale");
+  const [fSort, setFSort] = useState<FragmentSort>("price_asc");
+
+  const productFavs = useFavs("fav:products");
+  const fragmentFavs = useFavs("fragment:favs");
+
+  const minPrice = num(minText);
+  const maxPrice = num(maxText);
+
+  // Bo‘lim/tur URL’da saqlanadi: havolani ulashsa shu joy ochiladi
+  const syncUrl = (s: Section, k: FragmentKind) => {
+    const url = s === "fragment" ? `?bolim=fragment&tur=${k}` : location.pathname;
+    history.replaceState(null, "", url);
+  };
+  const switchSection = (s: Section) => {
+    setSection(s);
+    setOnlyFavs(false);
+    syncUrl(s, fKind);
+  };
+  const switchKind = (k: FragmentKind) => {
+    setFKind(k);
+    syncUrl("fragment", k);
+  };
 
   // Filtr o‘zgarsa ro‘yxat yana boshidan ko‘rsatiladi
-  const filterKey = `${query}|${category}|${brand}|${sort}`;
+  const filterKey = [query, category, brand, sort, minPrice, maxPrice, unit, onlyStock, onlySale, onlyFavs].join("|");
   const [page, setPage] = useState({ key: filterKey, limit: PAGE_SIZE });
   const limit = page.key === filterKey ? page.limit : PAGE_SIZE;
 
@@ -63,212 +157,587 @@ export default function Catalog() {
       (p) =>
         (!brand || p.brand === brand) &&
         (category === "all" || p.category === category) &&
-        (!q || p.name.toLowerCase().includes(q) || p.description.toLowerCase().includes(q)),
+        (!q || p.name.toLowerCase().includes(q) || p.description.toLowerCase().includes(q) || (p.brand ?? "").toLowerCase().includes(q)) &&
+        (minPrice === null || p.price >= minPrice) &&
+        (maxPrice === null || p.price <= maxPrice) &&
+        (unit === "all" || p.duration_unit === unit) &&
+        (!onlyStock || !isSoldOut(p)) &&
+        (!onlySale || discountPercent(p) > 0) &&
+        (!onlyFavs || productFavs.favs.has(p.id)),
     );
     const sorters: Record<SortId, ((a: CatalogProduct, b: CatalogProduct) => number) | null> = {
       // Bitta brend tanlanganda tariflar arzonidan qimmatiga
       popular: brand ? (a, b) => a.price - b.price : null,
       cheap: (a, b) => a.price - b.price,
       expensive: (a, b) => b.price - a.price,
+      sold: (a, b) => b.sold_count - a.sold_count,
+      discount: (a, b) => discountPercent(b) - discountPercent(a),
     };
     const sorter = sorters[sort];
     const sorted = sorter ? list.sort(sorter) : list;
     // Tugaganlar har doim oxirida (qolganlarning tartibi saqlanadi)
     return [...sorted.filter((p) => !isSoldOut(p)), ...sorted.filter(isSoldOut)];
-  }, [products, query, category, sort, brand]);
+  }, [products, query, category, sort, brand, minPrice, maxPrice, unit, onlyStock, onlySale, onlyFavs, productFavs.favs]);
 
   const resetFilters = () => {
     setQuery("");
     setCategory("all");
     setBrand(null);
+    setMinText("");
+    setMaxText("");
+    setUnit("all");
+    setOnlyStock(false);
+    setOnlySale(false);
+    setOnlyFavs(false);
   };
-
-  const toggleFavorite = (id: string) =>
-    setFavorites((s) => {
-      const next = new Set(s);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
 
   const activeCategory = catalogCategories.find((c) => c.id === category) ?? catalogCategories[0];
   // Mahsuloti yo‘q kategoriyalar ko‘rsatilmaydi
   const shownCategories = catalogCategories.filter((c) => categoryCounts[c.id]);
+  const fragmentKind = FRAGMENT_KINDS.find((k) => k.id === fKind)!;
+
+  // Faol filtrlar: tepada olib tashlanadigan “chip” sifatida ko‘rsatiladi
+  const chips: { label: string; clear: () => void }[] =
+    section === "services"
+      ? [
+          ...(query.trim() ? [{ label: `“${query.trim()}”`, clear: () => setQuery("") }] : []),
+          ...(category !== "all" ? [{ label: activeCategory.label, clear: () => setCategory("all") }] : []),
+          ...(brand ? [{ label: brand, clear: () => setBrand(null) }] : []),
+          ...(minPrice !== null ? [{ label: `${formatPrice(minPrice)} so‘mdan`, clear: () => setMinText("") }] : []),
+          ...(maxPrice !== null ? [{ label: `${formatPrice(maxPrice)} so‘mgacha`, clear: () => setMaxText("") }] : []),
+          ...(unit !== "all" ? [{ label: UNITS.find((u) => u.id === unit)!.label, clear: () => setUnit("all") }] : []),
+          ...(onlyStock ? [{ label: "Mavjudlari", clear: () => setOnlyStock(false) }] : []),
+          ...(onlySale ? [{ label: "Chegirmada", clear: () => setOnlySale(false) }] : []),
+          ...(onlyFavs ? [{ label: "Sevimlilar", clear: () => setOnlyFavs(false) }] : []),
+        ]
+      : [
+          ...(query.trim() ? [{ label: `“${query.trim()}”`, clear: () => setQuery("") }] : []),
+          ...(onlyFavs ? [{ label: "Sevimlilar", clear: () => setOnlyFavs(false) }] : []),
+        ];
+
+  const filteredBrands = brands.filter((b) => b.name.toLowerCase().includes(brandQuery.trim().toLowerCase()));
+
+  /* ---------- Yon panel (kompyuterda chapda, telefonda tortma oyna) ---------- */
+  const filters = (
+    <div className="space-y-4">
+      {/* Qidiruv */}
+      <label className="relative block">
+        <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
+        <input
+          type="search"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder={section === "fragment" ? fragmentKind.placeholder : "Servis, brend yoki tarif…"}
+          className="h-11 w-full rounded-xl bg-white pl-9 pr-3 text-sm ring-1 ring-slate-200 outline-none transition focus:ring-2 focus:ring-brand"
+        />
+      </label>
+
+      {section === "services" ? (
+        <>
+          <Panel title="Kategoriya">
+            <div className="space-y-0.5">
+              {shownCategories.map((c) => (
+                <SideItem
+                  key={c.id}
+                  active={category === c.id}
+                  onClick={() => {
+                    setCategory(c.id);
+                    setBrand(null);
+                  }}
+                  icon={c.icon}
+                  label={c.label}
+                  count={categoryCounts[c.id] ?? 0}
+                />
+              ))}
+            </div>
+          </Panel>
+
+          {brands.length > 0 && (
+            <Panel title="Brend" extra={brand && <button onClick={() => setBrand(null)} className="text-xs font-semibold text-brand hover:underline">Tozalash</button>}>
+              {brands.length > 8 && (
+                <input
+                  value={brandQuery}
+                  onChange={(e) => setBrandQuery(e.target.value)}
+                  placeholder="Brend qidirish…"
+                  className="mb-2 h-9 w-full rounded-lg bg-slate-50 px-3 text-xs ring-1 ring-slate-200 outline-none focus:ring-brand"
+                />
+              )}
+              <div className="-mr-2 max-h-64 space-y-0.5 overflow-y-auto pr-2 [scrollbar-width:thin]">
+                {filteredBrands.map((b) => (
+                  <SideItem
+                    key={b.name}
+                    active={brand === b.name}
+                    onClick={() => setBrand(brand === b.name ? null : b.name)}
+                    icon={<span className="block size-6 text-[8px]">{brandLogo(b.name, b.logoUrl)}</span>}
+                    label={b.name}
+                    count={b.count}
+                    dim={b.inStock === 0}
+                  />
+                ))}
+                {filteredBrands.length === 0 && <p className="py-2 text-center text-xs text-slate-400">Topilmadi</p>}
+              </div>
+            </Panel>
+          )}
+
+          <Panel title="Narx (so‘m)">
+            <div className="flex items-center gap-2">
+              <input
+                inputMode="numeric"
+                value={minText}
+                onChange={(e) => setMinText(e.target.value.replace(/[^\d ]/g, ""))}
+                placeholder="dan"
+                className="h-9 w-full min-w-0 rounded-lg bg-slate-50 px-3 text-sm ring-1 ring-slate-200 outline-none focus:ring-brand"
+              />
+              <span className="text-slate-300">—</span>
+              <input
+                inputMode="numeric"
+                value={maxText}
+                onChange={(e) => setMaxText(e.target.value.replace(/[^\d ]/g, ""))}
+                placeholder="gacha"
+                className="h-9 w-full min-w-0 rounded-lg bg-slate-50 px-3 text-sm ring-1 ring-slate-200 outline-none focus:ring-brand"
+              />
+            </div>
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {PRICE_CHIPS.map((c) => {
+                const active = minPrice === c.min && maxPrice === c.max;
+                return (
+                  <button
+                    key={c.label}
+                    onClick={() => {
+                      setMinText(active || c.min === null ? "" : formatPrice(c.min));
+                      setMaxText(active || c.max === null ? "" : formatPrice(c.max));
+                    }}
+                    className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition ${
+                      active ? "bg-brand text-white" : "bg-slate-100 text-slate-600 hover:bg-brand-soft hover:text-brand"
+                    }`}
+                  >
+                    {c.label}
+                  </button>
+                );
+              })}
+            </div>
+          </Panel>
+
+          <Panel title="Muddat">
+            <div className="grid grid-cols-2 gap-1.5">
+              {UNITS.map((u) => (
+                <button
+                  key={u.id}
+                  onClick={() => setUnit(u.id)}
+                  className={`rounded-lg px-2 py-1.5 text-xs font-semibold transition ${
+                    unit === u.id ? "bg-brand-soft text-brand ring-1 ring-brand/40" : "bg-slate-50 text-slate-600 ring-1 ring-slate-200 hover:text-brand"
+                  }`}
+                >
+                  {u.label}
+                </button>
+              ))}
+            </div>
+          </Panel>
+
+          <Panel title="Holat">
+            <div className="space-y-2">
+              <Check checked={onlyStock} onChange={setOnlyStock} label="Faqat mavjudlari" />
+              <Check checked={onlySale} onChange={setOnlySale} label="Chegirmadagilar" />
+              <Check checked={onlyFavs} onChange={setOnlyFavs} label={`Sevimlilar (${productFavs.favs.size})`} />
+            </div>
+          </Panel>
+        </>
+      ) : (
+        <>
+          <Panel title="Turi">
+            <div className="space-y-0.5">
+              {FRAGMENT_KINDS.map((k) => (
+                <SideItem
+                  key={k.id}
+                  active={fKind === k.id}
+                  onClick={() => switchKind(k.id)}
+                  icon={<span className="grid size-6 place-items-center rounded-md bg-amber-100 text-xs font-extrabold text-amber-700">{k.icon}</span>}
+                  label={k.label}
+                />
+              ))}
+            </div>
+          </Panel>
+          <Panel title="Savdo turi">
+            <div className="grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1">
+              {(
+                [
+                  ["sale", "Sotuvda"],
+                  ["auction", "Auksionda"],
+                ] as const
+              ).map(([id, label]) => (
+                <button
+                  key={id}
+                  onClick={() => setFFilter(id)}
+                  className={`rounded-lg py-1.5 text-xs font-bold transition ${fFilter === id ? "bg-amber-400 text-amber-950 shadow-sm" : "text-slate-500 hover:text-slate-800"}`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </Panel>
+          <Panel title="Holat">
+            <Check checked={onlyFavs} onChange={setOnlyFavs} label={`Sevimlilar (${fragmentFavs.favs.size})`} />
+          </Panel>
+          <p className="rounded-2xl bg-amber-50 p-3 text-xs leading-relaxed text-amber-900 ring-1 ring-amber-100">
+            💎 Narxlar fragment.com’dan jonli olinadi. Balansingizdan to‘laysiz — admin Fragment’da sotib olib, hamyoningizga o‘tkazadi.
+          </p>
+        </>
+      )}
+
+      {chips.length > 0 && (
+        <button onClick={resetFilters} className="w-full rounded-xl bg-slate-100 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-rose-50 hover:text-rose-600">
+          Filtrlarni tozalash
+        </button>
+      )}
+    </div>
+  );
+
+  const sortSelect = (
+    <div className="relative">
+      {section === "services" ? (
+        <select
+          value={sort}
+          onChange={(e) => setSort(e.target.value as SortId)}
+          className="h-10 appearance-none rounded-xl bg-white pl-3 pr-9 text-sm font-medium shadow-sm ring-1 ring-slate-200 outline-none focus:ring-brand"
+        >
+          {sortOptions.map((o) => (
+            <option key={o.id} value={o.id}>{o.label}</option>
+          ))}
+        </select>
+      ) : (
+        <select
+          value={fSort}
+          onChange={(e) => setFSort(e.target.value as FragmentSort)}
+          className="h-10 appearance-none rounded-xl bg-white pl-3 pr-9 text-sm font-medium shadow-sm ring-1 ring-slate-200 outline-none focus:ring-amber-400"
+        >
+          {FRAGMENT_SORTS.map((o) => (
+            <option key={o.id} value={o.id}>{o.label}</option>
+          ))}
+        </select>
+      )}
+      <ChevronDown className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2" />
+    </div>
+  );
 
   return (
     <>
       <Header search={{ value: query, onChange: setQuery }} />
 
       <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6">
-        {/* Banner */}
-        <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#f7f9fe] via-[#eef3ff] to-[#dfe7ff] px-5 py-6 ring-1 ring-slate-100 sm:px-8 sm:py-7">
-          <FloatingLogos />
+        {/* Banner + asosiy bo‘limlar */}
+        <section
+          className={`relative overflow-hidden rounded-3xl px-5 py-5 ring-1 sm:px-8 sm:py-6 ${
+            section === "fragment" ? "keep-light bg-gradient-to-br from-sky-50 via-white to-amber-50 ring-amber-100" : "bg-gradient-to-br from-[#f7f9fe] via-[#eef3ff] to-[#dfe7ff] ring-slate-100"
+          }`}
+        >
+          {section === "services" ? (
+            <FloatingLogos />
+          ) : (
+            <span aria-hidden className="pointer-events-none absolute right-10 top-1/2 hidden -translate-y-1/2 select-none text-7xl drop-shadow-[0_8px_20px_rgba(245,158,11,0.35)] lg:block">
+              💎
+            </span>
+          )}
           <div className="relative">
             <nav className="flex items-center gap-1.5 text-xs text-slate-500">
               <Link href="/" className="hover:text-brand">Bosh sahifa</Link>
               <ChevronRight className="size-3" />
-              <span>Servislar</span>
-            </nav>
-            <h1 className="mt-3 text-3xl font-extrabold tracking-tight sm:text-5xl">
-              {brand ?? (category === "all" ? "Barcha servislar" : activeCategory.label)}
-            </h1>
-            <p className="mt-3 max-w-xl text-sm text-slate-600 sm:text-base lg:max-w-md">
-              Zamonaviy AI va premium servislarni bir joyda. Tez, ishonchli va arzon narxda.
-            </p>
-          </div>
-
-          <div className="relative -mx-5 mt-6 flex gap-3 overflow-x-auto px-5 pb-1 [scrollbar-width:none] sm:-mx-8 sm:px-8 [&::-webkit-scrollbar]:hidden">
-            {shownCategories.map((c) => {
-              const active = category === c.id;
-              return (
-                <button
-                  key={c.id}
-                  onClick={() => {
-                    setCategory(c.id);
-                    setBrand(null);
-                  }}
-                  className={`flex shrink-0 items-center gap-2 rounded-xl px-5 py-3 text-sm font-medium transition ${
-                    active
-                      ? "bg-brand text-white shadow-lg shadow-blue-600/25"
-                      : "bg-white text-slate-700 shadow-sm ring-1 ring-slate-100 hover:text-brand"
-                  }`}
-                >
-                  {c.id !== "all" && c.icon}
-                  {c.label}
-                  <span className={active ? "text-white/80" : "text-slate-400"}>({categoryCounts[c.id] ?? 0})</span>
-                </button>
-              );
-            })}
-          </div>
-        </section>
-
-        {/* Brendlar: botdagi «Obunani tanlang» tugmalari kabi */}
-        {brands.length > 0 && (
-          <section className="mt-6">
-            <div className="flex items-center justify-between gap-3">
-              <h2 className="text-lg font-bold">Obunani tanlang 👇</h2>
-              {brand && (
-                <button onClick={() => setBrand(null)} className="text-sm font-semibold text-brand hover:underline">
-                  Barcha brendlar
-                </button>
+              <span>Mahsulotlar</span>
+              {section === "fragment" && (
+                <>
+                  <ChevronRight className="size-3" />
+                  <span>Fragment</span>
+                </>
               )}
-            </div>
-            <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
-              {brands.map((b) => {
-                const active = brand === b.name;
-                const empty = b.inStock === 0;
+            </nav>
+            <h1 className="mt-2 text-2xl font-extrabold tracking-tight sm:text-4xl">
+              {section === "fragment" ? fragmentKind.title : brand ?? (category === "all" ? "Barcha servislar" : activeCategory.label)}
+            </h1>
+            <p className="mt-2 max-w-xl text-sm text-slate-600 lg:max-w-md">
+              {section === "fragment" ? fragmentKind.hint : "Zamonaviy AI va premium servislarni bir joyda. Tez, ishonchli va arzon narxda."}
+            </p>
+
+            <div className="mt-5 inline-flex gap-1 rounded-2xl bg-white/80 p-1 shadow-sm ring-1 ring-slate-200 backdrop-blur">
+              {(
+                [
+                  ["services", "🛍️", "Servislar", loading ? null : products.length],
+                  ["fragment", "💎", "Fragment bozori", null],
+                ] as const
+              ).map(([id, icon, label, count]) => {
+                const active = section === id;
                 return (
                   <button
-                    key={b.name}
-                    title={`${b.name}: ${b.count} ta tarif`}
-                    onClick={() => setBrand(active ? null : b.name)}
-                    aria-pressed={active}
-                    className={`flex min-w-0 items-center gap-2.5 rounded-2xl p-2.5 text-left ring-1 transition ${
+                    key={id}
+                    onClick={() => !active && switchSection(id)}
+                    className={`flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold transition sm:px-5 ${
                       active
-                        ? "bg-brand-soft ring-2 ring-brand"
-                        : empty
-                          ? "bg-white opacity-60 ring-slate-100 grayscale hover:opacity-100"
-                          : "bg-white shadow-sm ring-slate-100 hover:-translate-y-0.5 hover:ring-brand/40"
+                        ? id === "fragment"
+                          ? "bg-gradient-to-br from-amber-300 to-amber-500 text-amber-950 shadow-md shadow-amber-500/30"
+                          : "bg-brand text-white shadow-md shadow-blue-600/25"
+                        : "text-slate-600 hover:text-slate-900"
                     }`}
                   >
-                    <span className="size-10 shrink-0 text-xs">{brandLogo(b.name, b.logoUrl)}</span>
-                    <span className="min-w-0">
-                      <span className={`block truncate text-sm font-bold ${active ? "text-brand" : ""}`}>{b.name}</span>
-                      <span className="block truncate text-[11px] text-slate-500">
-                        {empty ? "Tugagan" : `${formatPrice(b.minPrice)} so‘mdan`}
-                      </span>
-                    </span>
+                    <span>{icon}</span>
+                    {label}
+                    {count !== null && <span className={`text-xs ${active ? "text-white/80" : "text-slate-400"}`}>{count}</span>}
                   </button>
                 );
               })}
             </div>
-          </section>
-        )}
+          </div>
+        </section>
 
-        {/* Toolbar */}
-        <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
-          <p className="font-semibold">
-            {loading ? "Yuklanmoqda..." : `${visible.length} ta mahsulot topildi`}
-            {query.trim() && <span className="font-normal text-muted"> “{query.trim()}” bo‘yicha</span>}
-          </p>
-
-          <div className="flex items-center gap-3">
-            <span className="hidden text-sm text-slate-600 sm:inline">Saralash:</span>
-            <div className="relative">
-              <select
-                value={sort}
-                onChange={(e) => setSort(e.target.value as SortId)}
-                className="h-11 appearance-none rounded-xl bg-white pl-4 pr-10 text-sm font-medium shadow-sm ring-1 ring-slate-200 outline-none focus:ring-brand"
-              >
-                {sortOptions.map((o) => (
-                  <option key={o.id} value={o.id}>{o.label}</option>
-                ))}
-              </select>
-              <ChevronDown className="pointer-events-none absolute right-3.5 top-1/2 size-4 -translate-y-1/2" />
+        <div className={`mt-6 ${isLg ? "grid grid-cols-[260px_minmax(0,1fr)] gap-6" : ""}`}>
+          {/* Yon panel */}
+          {isLg && (
+          <aside>
+            <div className="sticky top-24 max-h-[calc(100vh-7rem)] overflow-y-auto rounded-3xl bg-white/70 p-4 ring-1 ring-slate-100 [scrollbar-width:thin]">
+              <p className="mb-3 flex items-center gap-2 text-sm font-bold">
+                <Filter className="size-4 text-brand" /> Filtrlar
+              </p>
+              {filters}
             </div>
-            <div className="hidden rounded-xl bg-white p-1 shadow-sm ring-1 ring-slate-200 sm:flex">
-              {(["grid", "list"] as const).map((v) => (
+          </aside>
+          )}
+
+          <div className="min-w-0">
+            {/* Toolbar */}
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex min-w-0 items-center gap-2">
                 <button
-                  key={v}
-                  aria-label={v === "grid" ? "Katak ko‘rinish" : "Ro‘yxat ko‘rinish"}
-                  onClick={() => setView(v)}
-                  className={`grid size-9 place-items-center rounded-lg transition ${view === v ? "bg-brand-soft text-brand" : "text-slate-500 hover:text-brand"}`}
+                  onClick={() => setDrawer(true)}
+                  className="flex h-10 items-center gap-2 rounded-xl bg-white px-3.5 text-sm font-semibold shadow-sm ring-1 ring-slate-200 lg:hidden"
                 >
-                  {v === "grid" ? <Grid className="size-4.5" /> : <ListIcon className="size-4.5" />}
+                  <Filter className="size-4" /> Filtrlar
+                  {chips.length > 0 && <span className="grid size-5 place-items-center rounded-full bg-brand text-[11px] text-white">{chips.length}</span>}
                 </button>
-              ))}
+                <p className="truncate text-sm font-semibold">
+                  {section === "fragment" ? (
+                    <span className="flex items-center gap-2">
+                      <span className="grid size-6 place-items-center rounded-md bg-amber-100 text-xs font-extrabold text-amber-700">{fragmentKind.icon}</span>
+                      {fragmentKind.label}
+                    </span>
+                  ) : loading ? (
+                    "Yuklanmoqda..."
+                  ) : (
+                    `${visible.length} ta mahsulot`
+                  )}
+                </p>
+              </div>
+
+              <div className="flex items-center gap-2">
+                {sortSelect}
+                <div className="flex rounded-xl bg-white p-1 shadow-sm ring-1 ring-slate-200">
+                  {VIEWS.map((v) => (
+                    <button
+                      key={v.id}
+                      aria-label={v.label}
+                      title={v.label}
+                      onClick={() => setView(v.id)}
+                      className={`grid size-8 place-items-center rounded-lg transition ${view === v.id ? "bg-brand-soft text-brand" : "text-slate-500 hover:text-brand"}`}
+                    >
+                      {v.icon}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* Faol filtrlar */}
+            {chips.length > 0 && (
+              <div className="mt-3 flex flex-wrap items-center gap-1.5">
+                {chips.map((c) => (
+                  <button
+                    key={c.label}
+                    onClick={c.clear}
+                    className="flex items-center gap-1 rounded-full bg-brand-soft px-2.5 py-1 text-xs font-semibold text-brand transition hover:bg-rose-50 hover:text-rose-600"
+                  >
+                    {c.label} <Close className="size-3" />
+                  </button>
+                ))}
+                <button onClick={resetFilters} className="px-1.5 text-xs font-semibold text-slate-500 hover:text-rose-600">
+                  Hammasini tozalash
+                </button>
+              </div>
+            )}
+
+            {section === "fragment" ? (
+              <FragmentResults
+                kind={fKind}
+                filter={fFilter}
+                sort={fSort}
+                query={query}
+                view={view}
+                favs={fragmentFavs.favs}
+                onlyFavs={onlyFavs}
+                onFav={fragmentFavs.toggle}
+              />
+            ) : (
+              <>
+                {/* Brendlar: botdagi «Obunani tanlang» tugmalari kabi */}
+                {!brand && !query.trim() && brands.length > 0 && (
+                  <section className="mt-4">
+                    <div className="flex items-center justify-between gap-3">
+                      <h2 className="text-base font-bold">Obunani tanlang 👇</h2>
+                      {brands.length > BRANDS_SHOWN && (
+                        <button onClick={() => setAllBrands((v) => !v)} className="text-sm font-semibold text-brand hover:underline">
+                          {allBrands ? "Kamroq" : `Hammasi (${brands.length})`}
+                        </button>
+                      )}
+                    </div>
+                    <div className="mt-2.5 grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4">
+                      {(allBrands ? brands : brands.slice(0, BRANDS_SHOWN)).map((b) => {
+                        const empty = b.inStock === 0;
+                        return (
+                          <button
+                            key={b.name}
+                            title={`${b.name}: ${b.count} ta tarif`}
+                            onClick={() => setBrand(b.name)}
+                            className={`flex min-w-0 items-center gap-2.5 rounded-2xl p-2 text-left ring-1 transition ${
+                              empty ? "bg-white opacity-60 ring-slate-100 grayscale hover:opacity-100" : "bg-white shadow-sm ring-slate-100 hover:-translate-y-0.5 hover:ring-brand/40"
+                            }`}
+                          >
+                            <span className="size-9 shrink-0 text-xs">{brandLogo(b.name, b.logoUrl)}</span>
+                            <span className="min-w-0">
+                              <span className="block truncate text-sm font-bold">{b.name}</span>
+                              <span className="block truncate text-[11px] text-slate-500">{empty ? "Tugagan" : `${formatPrice(b.minPrice)} so‘mdan`}</span>
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </section>
+                )}
+
+                {/* Mahsulotlar */}
+                {loading ? (
+                  <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                    {[0, 1, 2].map((i) => (
+                      <div key={i} className="h-[380px] animate-pulse rounded-3xl bg-white ring-1 ring-slate-100" />
+                    ))}
+                  </div>
+                ) : error ? (
+                  <div className="mt-4 rounded-3xl bg-white px-6 py-16 text-center ring-1 ring-slate-100">
+                    <p className="text-lg font-semibold">Servislarni yuklab bo‘lmadi</p>
+                    <p className="mt-1 text-sm text-muted">{error}</p>
+                    <button onClick={() => location.reload()} className="mt-5 rounded-xl bg-brand px-5 py-2.5 text-sm font-semibold text-white">
+                      Qayta urinish
+                    </button>
+                  </div>
+                ) : visible.length > 0 ? (
+                  <>
+                    <div
+                      className={
+                        view === "grid"
+                          ? "mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3"
+                          : view === "compact"
+                            ? "mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4"
+                            : "mt-4 space-y-3"
+                      }
+                    >
+                      {visible.slice(0, limit).map((p) => (
+                        <ProductCard
+                          key={p.id}
+                          product={p}
+                          view={view}
+                          favorite={productFavs.favs.has(p.id)}
+                          onFavorite={() => productFavs.toggle(p.id)}
+                        />
+                      ))}
+                    </div>
+                    {visible.length > limit && (
+                      <button
+                        onClick={() => setPage({ key: filterKey, limit: limit + PAGE_SIZE })}
+                        className="mx-auto mt-6 block rounded-xl bg-white px-6 py-3 text-sm font-semibold text-brand ring-1 ring-slate-200 hover:ring-brand"
+                      >
+                        Yana ko‘rsatish ({visible.length - limit})
+                      </button>
+                    )}
+                  </>
+                ) : (
+                  <div className="mt-4 rounded-3xl bg-white px-6 py-16 text-center ring-1 ring-slate-100">
+                    <p className="text-lg font-semibold">Hech narsa topilmadi</p>
+                    <p className="mt-1 text-sm text-muted">Filtrlarni o‘zgartirib yoki boshqa so‘z bilan qidirib ko‘ring.</p>
+                    <button onClick={resetFilters} className="mt-5 rounded-xl bg-brand px-5 py-2.5 text-sm font-semibold text-white">
+                      Filtrlarni tozalash
+                    </button>
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+        </div>
+      </main>
+
+      {/* Telefonda filtrlar — chapdan chiqadigan oyna */}
+      {drawer && !isLg && (
+        <div className="fixed inset-0 z-[70]">
+          <button aria-label="Yopish" onClick={() => setDrawer(false)} className="absolute inset-0 bg-slate-900/40 backdrop-blur-sm" />
+          <div className="absolute inset-y-0 left-0 flex w-[min(340px,88vw)] flex-col bg-slate-50 shadow-2xl">
+            <div className="flex items-center justify-between border-b border-slate-200 bg-white px-4 py-3">
+              <p className="flex items-center gap-2 font-bold">
+                <Filter className="size-4 text-brand" /> Filtrlar
+              </p>
+              <button onClick={() => setDrawer(false)} aria-label="Yopish" className="grid size-9 place-items-center rounded-xl hover:bg-slate-100">
+                <Close className="size-5" />
+              </button>
+            </div>
+            <div className="flex-1 overflow-y-auto p-4">{filters}</div>
+            <div className="border-t border-slate-200 bg-white p-3">
+              <button onClick={() => setDrawer(false)} className="w-full rounded-xl bg-brand py-3 text-sm font-bold text-white">
+                {section === "services" ? `${visible.length} ta mahsulotni ko‘rsatish` : "Ko‘rsatish"}
+              </button>
             </div>
           </div>
         </div>
-
-        {/* Mahsulotlar */}
-        {loading ? (
-          <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {[0, 1, 2].map((i) => (
-              <div key={i} className="h-[420px] animate-pulse rounded-3xl bg-white ring-1 ring-slate-100" />
-            ))}
-          </div>
-        ) : error ? (
-          <div className="mt-5 rounded-3xl bg-white px-6 py-16 text-center ring-1 ring-slate-100">
-            <p className="text-lg font-semibold">Servislarni yuklab bo‘lmadi</p>
-            <p className="mt-1 text-sm text-muted">{error}</p>
-            <button onClick={() => location.reload()} className="mt-5 rounded-xl bg-brand px-5 py-2.5 text-sm font-semibold text-white">
-              Qayta urinish
-            </button>
-          </div>
-        ) : visible.length > 0 ? (
-          <>
-          <div className={view === "grid" ? "mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3" : "mt-5 space-y-4"}>
-            {visible.slice(0, limit).map((p) => (
-              <ProductCard
-                key={p.id}
-                product={p}
-                view={view}
-                favorite={favorites.has(p.id)}
-                onFavorite={() => toggleFavorite(p.id)}
-              />
-            ))}
-          </div>
-          {visible.length > limit && (
-            <button
-              onClick={() => setPage({ key: filterKey, limit: limit + PAGE_SIZE })}
-              className="mx-auto mt-6 block rounded-xl bg-white px-6 py-3 text-sm font-semibold text-brand ring-1 ring-slate-200 hover:ring-brand"
-            >
-              Yana ko‘rsatish ({visible.length - limit})
-            </button>
-          )}
-          </>
-        ) : (
-          <div className="mt-5 rounded-3xl bg-white px-6 py-16 text-center ring-1 ring-slate-100">
-            <p className="text-lg font-semibold">Hech narsa topilmadi</p>
-            <p className="mt-1 text-sm text-muted">Boshqa so‘z bilan qidirib ko‘ring.</p>
-            <button onClick={resetFilters} className="mt-5 rounded-xl bg-brand px-5 py-2.5 text-sm font-semibold text-white">
-              Barcha servislarni ko‘rsatish
-            </button>
-          </div>
-        )}
-      </main>
+      )}
     </>
+  );
+}
+
+/* ---------- Yon panel bo‘laklari ---------- */
+
+function Panel({ title, extra, children }: { title: string; extra?: ReactNode; children: ReactNode }) {
+  return (
+    <div className="rounded-2xl bg-white p-3 ring-1 ring-slate-100">
+      <div className="mb-2 flex items-center justify-between">
+        <p className="text-xs font-bold uppercase tracking-wide text-slate-400">{title}</p>
+        {extra}
+      </div>
+      {children}
+    </div>
+  );
+}
+
+function SideItem({ active, onClick, icon, label, count, dim }: { active: boolean; onClick: () => void; icon?: ReactNode; label: string; count?: number; dim?: boolean }) {
+  return (
+    <button
+      onClick={onClick}
+      aria-pressed={active}
+      className={`flex w-full items-center gap-2.5 rounded-xl px-2 py-1.5 text-left text-sm transition ${
+        active ? "bg-brand-soft font-semibold text-brand" : `text-slate-700 hover:bg-slate-50 ${dim ? "opacity-50" : ""}`
+      }`}
+    >
+      {icon && <span className="grid shrink-0 place-items-center">{icon}</span>}
+      <span className="min-w-0 flex-1 truncate">{label}</span>
+      {count !== undefined && <span className={`text-xs ${active ? "text-brand" : "text-slate-400"}`}>{count}</span>}
+    </button>
+  );
+}
+
+function Check({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      onClick={() => onChange(!checked)}
+      className="flex w-full items-center justify-between gap-2 text-left text-sm text-slate-700"
+    >
+      {label}
+      <span className={`relative h-5 w-9 shrink-0 rounded-full transition ${checked ? "bg-brand" : "bg-slate-200"}`}>
+        <span className={`absolute top-0.5 size-4 rounded-full bg-white shadow transition-all ${checked ? "left-[18px]" : "left-0.5"}`} />
+      </span>
+    </button>
   );
 }
 
@@ -281,7 +750,7 @@ function ProductCard({
   onFavorite,
 }: {
   product: CatalogProduct;
-  view: "grid" | "list";
+  view: View;
   favorite: boolean;
   onFavorite: () => void;
 }) {
@@ -375,6 +844,36 @@ function ProductCard({
   const cardTone = soldOut
     ? "bg-slate-50 ring-slate-200 grayscale"
     : "bg-white shadow-sm ring-slate-100 hover:shadow-lg hover:shadow-blue-900/5";
+
+  if (view === "compact") {
+    return (
+      <article className={`flex flex-col rounded-2xl p-3 ring-1 transition ${cardTone} ${soldOut ? "" : "hover:-translate-y-0.5"}`}>
+        <div className="flex items-start justify-between gap-2">
+          <Link href={href} className="size-12 shrink-0 text-[10px]">{p.logo}</Link>
+          <div className="flex flex-col items-end gap-1">
+            {heart}
+            {soldOut ? (
+              <span className="rounded-full bg-slate-900 px-1.5 py-0.5 text-[10px] font-bold text-white">Tugagan</span>
+            ) : (
+              discount > 0 && <span className="rounded-full bg-rose-500 px-1.5 py-0.5 text-[10px] font-bold text-white">-{discount}%</span>
+            )}
+          </div>
+        </div>
+        <h3 className="mt-2 line-clamp-2 min-h-10 text-sm font-bold leading-5">
+          <Link href={href} className="hover:text-brand">{p.name}</Link>
+        </h3>
+        <p className="mt-1 text-[11px] text-slate-400">{durationLabel}</p>
+        <div className="mt-auto flex items-end justify-between gap-2 pt-2">
+          <span className="text-sm font-extrabold">{formatPrice(p.price)} <span className="text-[11px] font-semibold text-slate-400">so‘m</span></span>
+          {!soldOut && (
+            <Link href={href} aria-label="Sotib olish" className="grid size-8 shrink-0 place-items-center rounded-lg bg-brand text-white transition hover:bg-brand-dark">
+              <Cart className="size-4" />
+            </Link>
+          )}
+        </div>
+      </article>
+    );
+  }
 
   if (view === "list") {
     return (

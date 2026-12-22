@@ -12,7 +12,6 @@ import ThemeToggle from "./ThemeToggle";
 const links = [
   { href: "/", label: "Bosh sahifa" },
   { href: "/mahsulotlar", label: "Mahsulotlar" },
-  { href: "/fragment", label: "Fragment 💎" },
   { href: "/#afzalliklar", label: "Afzalliklar" },
   { href: "/#faq", label: "FAQ" },
   { href: "#aloqa", label: "Aloqa" },

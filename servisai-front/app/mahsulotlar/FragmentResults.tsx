@@ -1,33 +1,20 @@
 "use client";
 
 import Link from "next/link";
-import {
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from "react";
-import Header from "../components/Header";
+import { useEffect, useRef, useState } from "react";
 import { useAuth } from "../components/auth/AuthProvider";
 import { useSupport } from "../components/SupportLink";
-import {
-  Clock,
-  Close,
-  Grid,
-  Heart,
-  ListIcon,
-  Search,
-  Send,
-  Wallet,
-} from "../components/icons";
+import { Clock, Close, Heart, Send, Wallet } from "../components/icons";
 import { api, ApiError, type OrderDetail } from "../lib/api";
-import { formatPrice } from "../mahsulotlar/catalog-data";
+import { formatPrice } from "./catalog-data";
 
-type Kind = "username" | "number" | "gift";
-type Filter = "sale" | "auction";
-type Sort = "price_asc" | "price_desc" | "listed" | "ending";
-type View = "grid" | "list";
+// Fragment bozori (username, +888 raqam, sovg‘alar): Mahsulotlar sahifasidagi alohida bo‘lim.
+// Narxlar jonli — fragment.com dan backend orqali olinadi, so‘mda ko‘rsatiladi.
+
+export type FragmentKind = "username" | "number" | "gift";
+export type FragmentFilter = "sale" | "auction";
+export type FragmentSort = "price_asc" | "price_desc" | "listed" | "ending";
+type Kind = FragmentKind;
 type Item = {
   slug: string;
   name: string;
@@ -54,10 +41,9 @@ type Prepared = {
   ton: number | null;
 };
 
-const KINDS: {
+export const FRAGMENT_KINDS: {
   id: Kind;
   label: string;
-  short: string;
   icon: string;
   title: string;
   hint: string;
@@ -67,17 +53,15 @@ const KINDS: {
   {
     id: "username",
     label: "Username’lar",
-    short: "Username",
     icon: "@",
     title: "Telegram username’lar",
-    hint: "Qisqa va esda qoladigan username — kanal, bot yoki shaxsiy profil uchun",
+    hint: "Qisqa va esda qoladigan username — kanal, bot yoki profil uchun",
     type: "Telegram username",
     placeholder: "Username qidirish…",
   },
   {
     id: "number",
     label: "+888 raqamlar",
-    short: "+888",
     icon: "☎",
     title: "Anonim +888 raqamlar",
     hint: "SIM-kartasiz Telegram raqami — akkaunt ochish va kirish uchun",
@@ -87,7 +71,6 @@ const KINDS: {
   {
     id: "gift",
     label: "Sovg‘alar",
-    short: "Sovg‘a",
     icon: "🎁",
     title: "Kolleksion sovg‘alar",
     hint: "Noyob Telegram sovg‘alari (NFT) — profilda ko‘rsatish yoki sovg‘a qilish uchun",
@@ -95,7 +78,7 @@ const KINDS: {
     placeholder: "Masalan: Plush Pepe, Durov’s Cap",
   },
 ];
-const SORTS: { id: Sort; label: string }[] = [
+export const FRAGMENT_SORTS: { id: FragmentSort; label: string }[] = [
   { id: "price_asc", label: "Arzonroq" },
   { id: "price_desc", label: "Qimmatroq" },
   { id: "listed", label: "Yangi qo‘shilgan" },
@@ -127,368 +110,198 @@ function left(iso: string | null): string | null {
 const shownName = (it: Item) =>
   it.kind === "username" && !it.name.startsWith("@") ? `@${it.name}` : it.name;
 
-/* ---------- Sevimlilar (brauzerda saqlanadi) ---------- */
-const FAV_KEY = "fragment:favs";
-const favListeners = new Set<() => void>();
-let favCache: string | null = null;
-let favSet: Set<string> = new Set();
+type Loaded = {
+  key: string;
+  data: ListResult | null;
+  items: Item[];
+  error: string | null;
+};
 
-function favSnapshot(): Set<string> {
-  const raw = localStorage.getItem(FAV_KEY) ?? "[]";
-  if (raw !== favCache) {
-    favCache = raw;
-    try {
-      favSet = new Set(JSON.parse(raw) as string[]);
-    } catch {
-      favSet = new Set();
-    }
-  }
-  return favSet;
-}
-const EMPTY_FAVS: Set<string> = new Set();
+export default function FragmentResults({
+  kind,
+  filter,
+  sort,
+  query,
+  view,
+  favs,
+  onlyFavs,
+  onFav,
+}: {
+  kind: Kind;
+  filter: FragmentFilter;
+  sort: FragmentSort;
+  query: string;
+  view: "grid" | "compact" | "list";
+  favs: Set<string>;
+  onlyFavs: boolean;
+  onFav: (slug: string) => void;
+}) {
+  // Qidiruv yozilgach 400ms kutib so‘rov yuboriladi
+  const [q, setQ] = useState(query.trim());
+  useEffect(() => {
+    const t = setTimeout(() => setQ(query.trim()), 400);
+    return () => clearTimeout(t);
+  }, [query]);
 
-function useFavs() {
-  const favs = useSyncExternalStore(
-    (cb) => {
-      favListeners.add(cb);
-      window.addEventListener("storage", cb);
-      return () => {
-        favListeners.delete(cb);
-        window.removeEventListener("storage", cb);
-      };
-    },
-    favSnapshot,
-    () => EMPTY_FAVS,
-  );
-  const toggle = (slug: string) => {
-    const next = new Set(favSnapshot());
-    if (next.has(slug)) next.delete(slug);
-    else next.add(slug);
-    localStorage.setItem(FAV_KEY, JSON.stringify([...next]));
-    favListeners.forEach((f) => f());
-  };
-  return { favs, toggle };
-}
-
-export default function FragmentMarket() {
-  const [kind, setKind] = useState<Kind>("username");
-  const [filter, setFilter] = useState<Filter>("sale");
-  const [sort, setSort] = useState<Sort>("price_asc");
-  const [view, setView] = useState<View>("grid");
-  const [onlyFavs, setOnlyFavs] = useState(false);
-  const [queryText, setQueryText] = useState("");
-  const [query, setQuery] = useState("");
-  const [data, setData] = useState<ListResult | null>(null);
-  const [items, setItems] = useState<Item[]>([]);
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
+  const key = `${kind}|${filter}|${sort}|${q}`;
+  const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [more, setMore] = useState(false);
   const [buying, setBuying] = useState<Item | null>(null);
-  const { favs, toggle } = useFavs();
   const req = useRef(0);
 
-  // Qidiruv yozilgach 400ms kutib so‘rov yuboriladi
-  useEffect(() => {
-    const t = setTimeout(() => setQuery(queryText.trim()), 400);
-    return () => clearTimeout(t);
-  }, [queryText]);
-
-  const fetchPage = useCallback(
-    (offset: string | null) => {
-      const id = ++req.current;
-      const params = new URLSearchParams({ q: query, filter, sort });
-      if (offset) params.set("offset", offset);
-      return api<ListResult>(`/market/${kind}?${params}`).then((r) => {
-        if (id !== req.current) return null;
-        return r;
-      });
-    },
-    [kind, filter, sort, query],
-  );
-
-  useEffect(() => {
-    let alive = true;
-    fetchPage(null)
-      .then((r) => {
-        if (!alive || !r) return;
-        setData(r);
-        setItems(r.items);
-        setError(null);
-      })
-      .catch((e: Error) => alive && setError(e.message))
-      .finally(() => alive && setLoading(false));
-    return () => {
-      alive = false;
-    };
-  }, [fetchPage]);
-
-  const change = (fn: () => void) => {
-    setLoading(true);
-    setItems([]);
-    fn();
+  const fetchPage = (offset: string | null) => {
+    const params = new URLSearchParams({ q, filter, sort });
+    if (offset) params.set("offset", offset);
+    return api<ListResult>(`/market/${kind}?${params}`);
   };
 
+  useEffect(() => {
+    const id = ++req.current;
+    const params = new URLSearchParams({ q, filter, sort });
+    api<ListResult>(`/market/${kind}?${params}`)
+      .then((r) => {
+        if (id === req.current)
+          setLoaded({ key, data: r, items: r.items, error: null });
+      })
+      .catch((e: Error) => {
+        if (id === req.current)
+          setLoaded({ key, data: null, items: [], error: e.message });
+      });
+  }, [key, kind, filter, sort, q]);
+
+  const loading = loaded?.key !== key;
+  const items = loading ? [] : loaded.items;
+  const error = loading ? null : loaded.error;
+  const data = loading ? null : loaded.data;
+  const shown = onlyFavs ? items.filter((it) => favs.has(it.slug)) : items;
+
   const loadMore = async () => {
-    if (!data?.next_offset) return;
+    if (!data?.next_offset || !loaded) return;
     setMore(true);
     try {
       const r = await fetchPage(data.next_offset);
-      if (r) {
-        setData(r);
-        setItems((list) => [
-          ...list,
-          ...r.items.filter((x) => !list.some((y) => y.slug === x.slug)),
-        ]);
-      }
+      setLoaded((s) =>
+        s && s.key === key
+          ? {
+              ...s,
+              data: r,
+              items: [
+                ...s.items,
+                ...r.items.filter(
+                  (x) => !s.items.some((y) => y.slug === x.slug),
+                ),
+              ],
+            }
+          : s,
+      );
     } catch (e) {
-      setError((e as Error).message);
+      setLoaded((s) => (s ? { ...s, error: (e as Error).message } : s));
     } finally {
       setMore(false);
     }
   };
 
-  const current = KINDS.find((k) => k.id === kind)!;
-  const shown = onlyFavs ? items.filter((it) => favs.has(it.slug)) : items;
+  const type = FRAGMENT_KINDS.find((k) => k.id === kind)!.type;
   const gridCols =
     kind === "gift"
-      ? "grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5"
-      : "grid-cols-1 min-[480px]:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4";
+      ? "grid-cols-2 sm:grid-cols-3 xl:grid-cols-4"
+      : "grid-cols-1 min-[480px]:grid-cols-2 xl:grid-cols-3";
 
   return (
     <>
-      <Header />
-      <main className="flex-1 bg-slate-50/60">
-        <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
-          {/* Banner */}
-          <section className="keep-light relative overflow-hidden rounded-3xl bg-gradient-to-br from-sky-50 via-white to-amber-50 p-5 ring-1 ring-amber-100 sm:p-6">
-            <div className="pointer-events-none absolute -right-10 -top-16 size-56 rounded-full bg-amber-200/40 blur-3xl" />
-            <div className="pointer-events-none absolute -bottom-20 right-40 size-48 rounded-full bg-sky-200/50 blur-3xl" />
-            <span className="pointer-events-none absolute right-6 top-1/2 hidden -translate-y-1/2 select-none text-7xl opacity-80 drop-shadow-[0_8px_20px_rgba(245,158,11,0.35)] sm:block">
-              💎
-            </span>
-            <div className="relative flex items-center gap-4 sm:pr-28">
-              <span className="grid size-14 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-amber-300 to-amber-500 text-2xl font-extrabold text-white shadow-lg shadow-amber-500/30">
-                {current.icon}
-              </span>
-              <div className="min-w-0">
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-bold text-amber-800">
-                  💎 Fragment bozori · jonli narxlar
-                </span>
-                <h1 className="mt-1 text-xl font-extrabold tracking-tight text-slate-900 sm:text-2xl">
-                  {current.title}
-                </h1>
-                <p className="mt-0.5 text-sm text-slate-500">{current.hint}</p>
-              </div>
-            </div>
-            {data && (
-              <div className="relative mt-4 flex flex-wrap gap-2 text-xs font-semibold">
-                <span className="rounded-full bg-white px-3 py-1 text-slate-600 ring-1 ring-slate-200">
-                  Balansdan to‘lov · admin o‘tkazib beradi
-                </span>
-              </div>
-            )}
-          </section>
+      {filter === "auction" && (
+        <p className="mt-4 rounded-xl bg-amber-50 px-3.5 py-2.5 text-xs text-amber-900 ring-1 ring-amber-100">
+          ⏳ Auksiondagi elementlar narxi stavkalar bilan o‘zgarib turadi —
+          ularni sotib olish uchun admin bilan kelishiladi.
+        </p>
+      )}
 
-          {/* Turlar + filtrlar */}
-          <div className="mt-4 flex flex-col gap-3 lg:flex-row lg:items-center">
-            <div className="grid grid-cols-3 gap-1 rounded-2xl bg-white p-1 ring-1 ring-slate-200 sm:flex">
-              {KINDS.map((k) => (
-                <button
-                  key={k.id}
-                  onClick={() => k.id !== kind && change(() => setKind(k.id))}
-                  className={`flex shrink-0 items-center justify-center gap-1.5 rounded-xl px-2 py-2 text-sm sm:px-3.5 font-semibold transition ${
-                    kind === k.id
-                      ? "bg-brand text-white shadow-md shadow-blue-600/20"
-                      : "text-slate-600 hover:bg-amber-50 hover:text-amber-700"
-                  }`}
-                >
-                  <span className="text-base leading-none">{k.icon}</span>
-                  <span className="sm:hidden">{k.short}</span>
-                  <span className="hidden sm:inline">{k.label}</span>
-                </button>
-              ))}
-            </div>
+      {error && (
+        <p className="mt-4 rounded-xl bg-rose-50 p-3.5 text-sm text-rose-700">
+          {error}
+        </p>
+      )}
 
-            <label className="relative min-w-0 flex-1">
-              <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
-              <input
-                type="search"
-                value={queryText}
-                onChange={(e) => {
-                  setLoading(true);
-                  setQueryText(e.target.value);
-                }}
-                placeholder={current.placeholder}
-                className="h-10 w-full rounded-xl border border-slate-200 bg-white pl-9 pr-3 text-sm outline-none transition focus:border-amber-400 focus:ring-4 focus:ring-amber-100"
-              />
-            </label>
-
-            <div className="flex items-center gap-2">
-              <div className="flex gap-0.5 rounded-xl bg-white p-1 ring-1 ring-slate-200">
-                {(
-                  [
-                    ["sale", "Sotuvda"],
-                    ["auction", "Auksionda"],
-                  ] as const
-                ).map(([id, label]) => (
-                  <button
-                    key={id}
-                    onClick={() => id !== filter && change(() => setFilter(id))}
-                    className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
-                      filter === id
-                        ? "bg-amber-400 text-amber-950 shadow-sm"
-                        : "text-slate-500 hover:text-slate-800"
-                    }`}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-              <select
-                value={sort}
-                onChange={(e) => change(() => setSort(e.target.value as Sort))}
-                className="h-10 min-w-0 flex-1 rounded-xl border border-slate-200 bg-white px-2.5 text-xs lg:flex-none font-semibold outline-none focus:border-amber-400"
-              >
-                {SORTS.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.label}
-                  </option>
-                ))}
-              </select>
-              <button
-                onClick={() => setOnlyFavs((v) => !v)}
-                title="Sevimlilar"
-                className={`grid size-10 place-items-center rounded-xl ring-1 transition ${
-                  onlyFavs
-                    ? "bg-rose-50 text-rose-500 ring-rose-200"
-                    : "bg-white text-slate-400 ring-slate-200 hover:text-rose-500"
-                }`}
-              >
-                <Heart
-                  className="size-4"
-                  fill={onlyFavs ? "currentColor" : "none"}
+      {view === "list" ? (
+        <div className="mt-4 divide-y divide-slate-100 overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200">
+          {loading
+            ? Array.from({ length: 6 }, (_, i) => (
+                <div key={i} className="h-16 animate-pulse bg-white" />
+              ))
+            : shown.map((it) => (
+                <Row
+                  key={it.slug}
+                  item={it}
+                  type={type}
+                  fav={favs.has(it.slug)}
+                  onFav={() => onFav(it.slug)}
+                  onBuy={() => setBuying(it)}
                 />
-              </button>
-              <div className="hidden gap-0.5 rounded-xl bg-white p-1 ring-1 ring-slate-200 sm:flex">
-                {(
-                  [
-                    ["grid", Grid, "Panjara"],
-                    ["list", ListIcon, "Ro‘yxat"],
-                  ] as const
-                ).map(([id, Icon, label]) => (
-                  <button
-                    key={id}
-                    onClick={() => setView(id)}
-                    title={label}
-                    className={`grid size-8 place-items-center rounded-lg transition ${
-                      view === id
-                        ? "bg-brand-soft text-brand"
-                        : "text-slate-400 hover:text-slate-700"
-                    }`}
-                  >
-                    <Icon className="size-4" />
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          {filter === "auction" && (
-            <p className="mt-3 rounded-xl bg-amber-50 px-3.5 py-2.5 text-xs text-amber-900 ring-1 ring-amber-100">
-              ⏳ Auksiondagi elementlar narxi stavkalar bilan o‘zgarib turadi —
-              ularni sotib olish uchun admin bilan kelishiladi.
-            </p>
-          )}
-
-          {error && (
-            <p className="mt-4 rounded-xl bg-rose-50 p-3.5 text-sm text-rose-700">
-              {error}
-            </p>
-          )}
-
-          {/* Ro‘yxat */}
-          {view === "grid" ? (
-            <div className={`mt-4 grid gap-3 ${gridCols}`}>
-              {loading && items.length === 0
-                ? Array.from({ length: 8 }, (_, i) => (
-                    <div
-                      key={i}
-                      className={`animate-pulse rounded-2xl bg-white ring-1 ring-slate-100 ${kind === "gift" ? "aspect-[3/4]" : "h-44"}`}
-                    />
-                  ))
-                : shown.map((it) => (
-                    <Card
-                      key={it.slug}
-                      item={it}
-                      type={current.type}
-                      fav={favs.has(it.slug)}
-                      onFav={() => toggle(it.slug)}
-                      onBuy={() => setBuying(it)}
-                    />
-                  ))}
-            </div>
-          ) : (
-            <div className="mt-4 divide-y divide-slate-100 overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200">
-              {loading && items.length === 0
-                ? Array.from({ length: 6 }, (_, i) => (
-                    <div key={i} className="h-16 animate-pulse bg-white" />
-                  ))
-                : shown.map((it) => (
-                    <Row
-                      key={it.slug}
-                      item={it}
-                      type={current.type}
-                      fav={favs.has(it.slug)}
-                      onFav={() => toggle(it.slug)}
-                      onBuy={() => setBuying(it)}
-                    />
-                  ))}
-            </div>
-          )}
-
-          {!loading && !error && shown.length === 0 && (
-            <div className="mt-4 rounded-2xl bg-white p-8 text-center text-sm text-slate-500 ring-1 ring-slate-100">
-              {onlyFavs
-                ? "Sevimlilar ro‘yxati bo‘sh — kartadagi ♡ ni bosing"
-                : "Hech narsa topilmadi — boshqa so‘z bilan qidirib ko‘ring"}
-            </div>
-          )}
-          {data?.next_offset && items.length > 0 && !onlyFavs && (
-            <div className="mt-6 text-center">
-              <button
-                onClick={loadMore}
-                disabled={more}
-                className="rounded-xl bg-white px-5 py-2.5 text-sm font-semibold text-slate-700 ring-1 ring-slate-200 transition hover:text-amber-700 hover:ring-amber-300 disabled:opacity-60"
-              >
-                {more ? "Yuklanmoqda…" : "Yana ko‘rsatish"}
-              </button>
-            </div>
-          )}
-
-          {/* Qanday ishlaydi */}
-          <div className="mt-10 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {[
-              ["1", "Tanlang", "Sotuvdagi username, raqam yoki sovg‘ani"],
-              ["2", "To‘lang", "Narx so‘mda — balansingizdan yechiladi"],
-              ["3", "Hamyon", "TON hamyoningiz manzilini (Tonkeeper) yozing"],
-              ["4", "Oling", "Admin Fragment’da olib, sizga o‘tkazadi"],
-            ].map(([n, t, d]) => (
-              <div
-                key={n}
-                className="flex items-start gap-3 rounded-2xl bg-white p-4 ring-1 ring-slate-100"
-              >
-                <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-amber-100 text-sm font-extrabold text-amber-700">
-                  {n}
-                </span>
-                <div>
-                  <h3 className="text-sm font-bold">{t}</h3>
-                  <p className="mt-0.5 text-xs text-slate-500">{d}</p>
-                </div>
-              </div>
-            ))}
-          </div>
+              ))}
         </div>
-      </main>
+      ) : (
+        <div className={`mt-4 grid gap-3 ${gridCols}`}>
+          {loading
+            ? Array.from({ length: 6 }, (_, i) => (
+                <div
+                  key={i}
+                  className={`animate-pulse rounded-2xl bg-white ring-1 ring-slate-100 ${kind === "gift" ? "aspect-[3/4]" : "h-44"}`}
+                />
+              ))
+            : shown.map((it) => (
+                <Card
+                  key={it.slug}
+                  item={it}
+                  type={type}
+                  fav={favs.has(it.slug)}
+                  onFav={() => onFav(it.slug)}
+                  onBuy={() => setBuying(it)}
+                />
+              ))}
+        </div>
+      )}
+
+      {!loading && !error && shown.length === 0 && (
+        <div className="mt-4 rounded-2xl bg-white p-8 text-center text-sm text-slate-500 ring-1 ring-slate-100">
+          {onlyFavs
+            ? "Sevimlilar ro‘yxati bo‘sh — kartadagi ♡ ni bosing"
+            : "Hech narsa topilmadi — boshqa so‘z bilan qidirib ko‘ring"}
+        </div>
+      )}
+      {data?.next_offset && items.length > 0 && !onlyFavs && (
+        <div className="mt-6 text-center">
+          <button
+            onClick={loadMore}
+            disabled={more}
+            className="rounded-xl bg-white px-5 py-2.5 text-sm font-semibold text-slate-700 ring-1 ring-slate-200 transition hover:text-amber-700 hover:ring-amber-300 disabled:opacity-60"
+          >
+            {more ? "Yuklanmoqda…" : "Yana ko‘rsatish"}
+          </button>
+        </div>
+      )}
+
+      {/* Qanday ishlaydi */}
+      <div className="mt-8 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        {[
+          ["1", "Tanlang", "Sotuvdagi username, raqam yoki sovg‘ani"],
+          ["2", "To‘lang", "Narx so‘mda — balansingizdan yechiladi"],
+          ["3", "Hamyon", "TON hamyoningiz manzilini (Tonkeeper) yozing"],
+          ["4", "Oling", "Admin Fragment’da olib, sizga o‘tkazadi"],
+        ].map(([n, t, d]) => (
+          <div
+            key={n}
+            className="flex items-start gap-3 rounded-2xl bg-white p-4 ring-1 ring-slate-100"
+          >
+            <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-amber-100 text-sm font-extrabold text-amber-700">
+              {n}
+            </span>
+            <div>
+              <h3 className="text-sm font-bold">{t}</h3>
+              <p className="mt-0.5 text-xs text-slate-500">{d}</p>
+            </div>
+          </div>
+        ))}
+      </div>
       {buying && <BuyDialog item={buying} onClose={() => setBuying(null)} />}
     </>
   );

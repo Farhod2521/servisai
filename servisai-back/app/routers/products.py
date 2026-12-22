@@ -17,7 +17,8 @@ async def _closed_sources() -> list[str]:
 
 @router.get("", response_model=list[ProductOut])
 async def list_products(session: SessionDep):
-    query = select(Product).where(Product.is_active)
+    # Fragment bozori elementlari (fm-…) katalogda emas, alohida /fragment sahifasida
+    query = select(Product).where(Product.is_active, Product.source != "fragment_market")
     closed = await _closed_sources()
     if closed:
         query = query.where(Product.source.not_in(closed))

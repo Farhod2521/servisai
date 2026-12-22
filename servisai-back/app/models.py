@@ -116,12 +116,13 @@ class Product(TimestampMixin, Base):
     @property
     def needs_input(self) -> str | None:
         """Xaridda mijozdan nima so‘raladi: email (slot — emailga taklif) yoki accounts (o‘z akkauntini yangilash)."""
-        return (self.supplier_meta or {}).get("need") if self.delivery_mode == "supplier" else None
+        # fragment_market — Fragment bozori elementi: mijozdan TON hamyon / @username so'raladi
+        return (self.supplier_meta or {}).get("need") if self.delivery_mode == "supplier" or self.source == "fragment_market" else None
 
     @property
     def fixed_quantity(self) -> int | None:
         """Ta’minotchi bir martada faqat shuncha dona sotadi."""
-        return (self.supplier_meta or {}).get("fixed_qty") if self.delivery_mode == "supplier" else None
+        return (self.supplier_meta or {}).get("fixed_qty") if self.delivery_mode == "supplier" or self.source == "fragment_market" else None
 
     # Ro‘yxat endpointlarida buyurtmalardan hisoblab qo‘yiladi (bazada ustun emas;
     # annotatsiyasiz, aks holda SQLAlchemy uni ustun deb tushunadi)

@@ -47,6 +47,12 @@ def clean_customer_input(product: Product, quantity: int, value: str | None) -> 
         if not _EMAIL.match(email):
             raise ShopError(422, "Obuna biriktiriladigan to‘g‘ri email manzilni kiriting")
         return email
+    if need == "wallet":
+        # Fragment bozori: NFT o'tkaziladigan TON hamyon (Tonkeeper) va/yoki Telegram @username
+        text = (value or "").strip()
+        if not 3 <= len(text) <= 300:
+            raise ShopError(422, "TON hamyon manzilingizni (Tonkeeper) yoki Telegram @username ingizni kiriting")
+        return text
     if need == "accounts":
         rows = [r.strip() for r in (value or "").splitlines() if r.strip()]
         if len(rows) != quantity:

@@ -39,6 +39,7 @@ def home_markup(tg_id: int):
         [b("⭐️ Stars va Premium", "stars", style="primary"), b("📱 Telegram raqamlar", "num", style="primary")],
         [b("💳 Hisobni to'ldirish", "topup", style="success"), b("👤 Kabinet", "me")],
         [b("📦 Buyurtmalarim", "orders:0"), b("🎁 Do'st taklif qilish", "ref")],
+        *([[b("💎 Fragment: username, +888, sovg'alar", url=market)]] if (market := site_url("/fragment")) else []),
         [b("🆘 Yordam", "help")] + ([b("🌐 Sayt", url=site)] if site else []),
     ]
     if is_admin(tg_id):

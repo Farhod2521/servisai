@@ -271,7 +271,9 @@ async def user_detail(user_id: int, _: AdminUser, session: SessionDep):
 
 @router.get("/products", response_model=list[AdminProductOut])
 async def list_products(_: AdminUser, session: SessionDep):
-    products = (await session.scalars(select(Product).order_by(Product.sort_order, Product.name))).all()
+    products = (await session.scalars(
+        select(Product).where(Product.source != "fragment_market").order_by(Product.sort_order, Product.name)
+    )).all()
     return await attach_sold_counts(session, products)
 
 

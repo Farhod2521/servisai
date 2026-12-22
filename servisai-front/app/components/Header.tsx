@@ -12,6 +12,7 @@ import ThemeToggle from "./ThemeToggle";
 const links = [
   { href: "/", label: "Bosh sahifa" },
   { href: "/mahsulotlar", label: "Mahsulotlar" },
+  { href: "/fragment", label: "Fragment 💎" },
   { href: "/#afzalliklar", label: "Afzalliklar" },
   { href: "/#faq", label: "FAQ" },
   { href: "#aloqa", label: "Aloqa" },
@@ -19,11 +20,17 @@ const links = [
 
 export function Brand() {
   return (
-    <Link href="/" aria-label="servisai.uz — bosh sahifa" className="flex shrink-0 items-center gap-1.5">
+    <Link
+      href="/"
+      aria-label="servisai.uz — bosh sahifa"
+      className="flex shrink-0 items-center gap-1.5"
+    >
       <LogoMark className="h-9 w-auto" preload />
       <span className="text-[1.4rem] font-extrabold tracking-tight text-[#0b1437]">
         servis
-        <span className="bg-gradient-to-b from-[#2f8bff] to-[#0b5cff] bg-clip-text text-transparent">ai</span>
+        <span className="bg-gradient-to-b from-[#2f8bff] to-[#0b5cff] bg-clip-text text-transparent">
+          ai
+        </span>
         .uz
       </span>
     </Link>
@@ -65,7 +72,9 @@ export default function Header({ search, cartCount = 0 }: HeaderProps) {
               key={l.label}
               href={l.href}
               className={`whitespace-nowrap rounded-lg px-3.5 py-2 text-sm font-medium transition-colors ${
-                pathname === l.href ? "bg-brand-soft text-brand" : "text-slate-700 hover:text-brand"
+                pathname === l.href
+                  ? "bg-brand-soft text-brand"
+                  : "text-slate-700 hover:text-brand"
               }`}
             >
               {l.label}
@@ -73,7 +82,9 @@ export default function Header({ search, cartCount = 0 }: HeaderProps) {
           ))}
         </nav>
 
-        {search && <div className="hidden max-w-md flex-1 xl:block">{searchInput}</div>}
+        {search && (
+          <div className="hidden max-w-md flex-1 xl:block">{searchInput}</div>
+        )}
 
         <div className="flex items-center gap-2">
           {!search && (
@@ -86,7 +97,10 @@ export default function Header({ search, cartCount = 0 }: HeaderProps) {
             </Link>
           )}
           <ThemeToggle className="hidden sm:grid" />
-          <button aria-label="Savat" className="relative grid size-10 place-items-center rounded-lg text-brand hover:bg-slate-100">
+          <button
+            aria-label="Savat"
+            className="relative grid size-10 place-items-center rounded-lg text-brand hover:bg-slate-100"
+          >
             <Cart className="size-5" />
             {cartCount > 0 && (
               <span className="absolute right-0.5 top-0.5 grid min-w-4.5 place-items-center rounded-full bg-rose-500 px-1 text-[10px] font-bold leading-4.5 text-white">
@@ -106,7 +120,11 @@ export default function Header({ search, cartCount = 0 }: HeaderProps) {
       </div>
 
       {/* Planshet/telefonda qidiruv header ostida */}
-      {search && <div className="border-t border-slate-100 px-4 py-2.5 sm:px-6 xl:hidden">{searchInput}</div>}
+      {search && (
+        <div className="border-t border-slate-100 px-4 py-2.5 sm:px-6 xl:hidden">
+          {searchInput}
+        </div>
+      )}
 
       {open && (
         <nav className="border-t border-slate-100 bg-white px-4 py-3 lg:hidden">
@@ -116,7 +134,9 @@ export default function Header({ search, cartCount = 0 }: HeaderProps) {
               href={l.href}
               onClick={() => setOpen(false)}
               className={`block rounded-lg px-3 py-2.5 text-sm font-medium hover:bg-brand-soft hover:text-brand ${
-                pathname === l.href ? "bg-brand-soft text-brand" : "text-slate-700"
+                pathname === l.href
+                  ? "bg-brand-soft text-brand"
+                  : "text-slate-700"
               }`}
             >
               {l.label}

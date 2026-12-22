@@ -283,10 +283,6 @@ export default function FragmentMarket() {
             {data && (
               <div className="relative mt-4 flex flex-wrap gap-2 text-xs font-semibold">
                 <span className="rounded-full bg-white px-3 py-1 text-slate-600 ring-1 ring-slate-200">
-                  1 TON ≈{" "}
-                  <b className="text-amber-600">{formatPrice(data.ton_uzs)}</b>
-                </span>
-                <span className="rounded-full bg-white px-3 py-1 text-slate-600 ring-1 ring-slate-200">
                   Balansdan to‘lov · admin o‘tkazib beradi
                 </span>
               </div>
@@ -593,9 +589,6 @@ function Price({ item }: { item: Item }) {
           </span>
         ) : null}
       </div>
-      <span className="mt-0.5 inline-flex items-center gap-1 rounded-md bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">
-        💎 {tonText(item.ton)}
-      </span>
     </div>
   );
 }
@@ -772,9 +765,7 @@ function BuyDialog({ item, onClose }: { item: Item; onClose: () => void }) {
             <h2 className="text-lg font-extrabold">
               {item.kind === "gift" ? item.name : item.title}
             </h2>
-            <p className="text-sm text-slate-500">
-              Fragment bozoridan · {tonText(item.ton)}
-            </p>
+            <p className="text-sm text-slate-500">Fragment bozoridan</p>
           </div>
           <button
             onClick={onClose}

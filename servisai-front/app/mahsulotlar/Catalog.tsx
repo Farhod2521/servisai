@@ -4,10 +4,12 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import Header from "../components/Header";
+import { CAT_COLORS, groupProducts, type ShowGroup } from "../components/home/groups";
 import { Cart, ChevronDown, ChevronRight, Close, Filter, Grid, Heart, ListIcon, Search, Star } from "../components/icons";
 import type { ProductCategory } from "../lib/api";
 import { useFavs } from "../lib/favs";
 import { useProducts } from "../lib/products";
+import { BayHead, BrandBoard, ProductRow } from "./BrandBoard";
 import { badgeStyles, bannerLogos, brandLogo, catalogCategories, type CatalogProduct, discountPercent, durationText, formatCount, formatPrice, isSoldOut, productTypes, sellers, stockLabel, toCatalogProduct } from "./catalog-data";
 import FragmentResults, { FRAGMENT_KINDS, FRAGMENT_SORTS, type FragmentFilter, type FragmentKind, type FragmentSort } from "./FragmentResults";
 
@@ -36,6 +38,7 @@ const PRICE_CHIPS: { label: string; min: number | null; max: number | null }[] =
   { label: "1 mln dan", min: 1_000_000, max: null },
 ];
 const VIEWS: { id: View; label: string; icon: ReactNode }[] = [
+  { id: "list", label: "Ro‘yxat", icon: <ListIcon className="size-4" /> },
   { id: "grid", label: "Katta kartalar", icon: <Grid className="size-4" /> },
   {
     id: "compact",
@@ -46,7 +49,6 @@ const VIEWS: { id: View; label: string; icon: ReactNode }[] = [
       </svg>
     ),
   },
-  { id: "list", label: "Ro‘yxat", icon: <ListIcon className="size-4" /> },
 ];
 
 // Katalogda yuzlab mahsulot bor — kartochkalar bo‘lib-bo‘lib chiqariladi
@@ -88,7 +90,10 @@ export default function Catalog() {
   const [brandQuery, setBrandQuery] = useState("");
   const [allBrands, setAllBrands] = useState(false);
   const [sort, setSort] = useState<SortId>("popular");
-  const [view, setView] = useState<View>("grid");
+  // Servislar ro‘yxat ko‘rinishida ochiladi, Fragment — kartalarda; har biri o‘z tanlovini eslab turadi
+  const [views, setViews] = useState<Record<Section, View>>({ services: "list", fragment: "grid" });
+  const view = views[section];
+  const setView = (v: View) => setViews((s) => ({ ...s, [section]: v }));
   const [minText, setMinText] = useState("");
   const [maxText, setMaxText] = useState("");
   const [unit, setUnit] = useState<Unit>("all");
@@ -182,6 +187,21 @@ export default function Catalog() {
     // Tugaganlar har doim oxirida (qolganlarning tartibi saqlanadi)
     return [...sorted.filter((p) => !isSoldOut(p)), ...sorted.filter(isSoldOut)];
   }, [products, query, category, sort, brand, minPrice, maxPrice, unit, onlyStock, onlySale, onlyFavs, productFavs.favs]);
+
+  // Filtr qo‘yilmagan ro‘yxat ko‘rinishi: bo‘limlar va brendlar taxtasi. Filtr/saralash tanlansa — tariflar qatori
+  const groups = useMemo(() => groupProducts(apiProducts ?? []), [apiProducts]);
+  const boardGroups = category === "all" ? groups : groups.filter((g) => g.id === category);
+  const showBoard =
+    view === "list" && sort === "popular" && !brand && !query.trim() && minPrice === null && maxPrice === null && unit === "all" && !onlyStock && !onlySale && !onlyFavs && boardGroups.length > 0;
+  const openBrand = (g: ShowGroup, name: string) => {
+    setCategory(g.id);
+    setBrand(name);
+    scrollTo({ top: 0 });
+  };
+  const openCategory = (g: ShowGroup) => {
+    setCategory(g.id);
+    scrollTo({ top: 0 });
+  };
 
   const resetFilters = () => {
     setQuery("");
@@ -372,7 +392,7 @@ export default function Catalog() {
                 <button
                   key={id}
                   onClick={() => setFFilter(id)}
-                  className={`rounded-lg py-1.5 text-xs font-bold transition ${fFilter === id ? "bg-amber-400 text-amber-950 shadow-sm" : "text-slate-500 hover:text-slate-800"}`}
+                  className={`rounded-lg py-1.5 text-xs font-bold transition ${fFilter === id ? "bg-amber-400 text-[#451a03] shadow-sm" : "text-slate-500 hover:text-slate-800"}`}
                 >
                   {label}
                 </button>
@@ -430,9 +450,7 @@ export default function Catalog() {
       <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6">
         {/* Banner + asosiy bo‘limlar */}
         <section
-          className={`relative overflow-hidden rounded-3xl px-5 py-5 ring-1 sm:px-8 sm:py-6 ${
-            section === "fragment" ? "keep-light bg-gradient-to-br from-sky-50 via-white to-amber-50 ring-amber-100" : "bg-gradient-to-br from-[#f7f9fe] via-[#eef3ff] to-[#dfe7ff] ring-slate-100"
-          }`}
+          className="relative overflow-hidden rounded-3xl bg-[image:var(--h-card)] px-5 py-5 text-h-ink ring-1 ring-h-line sm:px-8 sm:py-6"
         >
           {section === "services" ? (
             <FloatingLogos />
@@ -442,7 +460,7 @@ export default function Catalog() {
             </span>
           )}
           <div className="relative">
-            <nav className="flex items-center gap-1.5 text-xs text-slate-500">
+            <nav className="flex items-center gap-1.5 text-xs text-h-soft">
               <Link href="/" className="hover:text-brand">Bosh sahifa</Link>
               <ChevronRight className="size-3" />
               <span>Mahsulotlar</span>
@@ -453,14 +471,14 @@ export default function Catalog() {
                 </>
               )}
             </nav>
-            <h1 className="mt-2 text-2xl font-extrabold tracking-tight sm:text-4xl">
+            <h1 className="mt-2 pb-1 text-3xl font-black italic leading-none tracking-tight sm:text-5xl">
               {section === "fragment" ? fragmentKind.title : brand ?? (category === "all" ? "Barcha servislar" : activeCategory.label)}
             </h1>
-            <p className="mt-2 max-w-xl text-sm text-slate-600 lg:max-w-md">
+            <p className="mt-2 max-w-xl text-sm text-h-ink2 lg:max-w-md">
               {section === "fragment" ? fragmentKind.hint : "Zamonaviy AI va premium servislarni bir joyda. Tez, ishonchli va arzon narxda."}
             </p>
 
-            <div className="mt-5 inline-flex gap-1 rounded-2xl bg-white/80 p-1 shadow-sm ring-1 ring-slate-200 backdrop-blur">
+            <div className="mt-5 inline-flex gap-1 rounded-2xl bg-h-panel p-1 ring-1 ring-h-line backdrop-blur">
               {(
                 [
                   ["services", "🛍️", "Servislar", loading ? null : products.length],
@@ -475,9 +493,9 @@ export default function Catalog() {
                     className={`flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold transition sm:px-5 ${
                       active
                         ? id === "fragment"
-                          ? "bg-gradient-to-br from-amber-300 to-amber-500 text-amber-950 shadow-md shadow-amber-500/30"
+                          ? "bg-gradient-to-br from-amber-300 to-amber-500 text-[#451a03] shadow-md shadow-amber-500/30"
                           : "bg-brand text-white shadow-md shadow-blue-600/25"
-                        : "text-slate-600 hover:text-slate-900"
+                        : "text-h-soft hover:text-h-ink"
                     }`}
                   >
                     <span>{icon}</span>
@@ -523,7 +541,7 @@ export default function Catalog() {
                   ) : loading ? (
                     "Yuklanmoqda..."
                   ) : (
-                    `${visible.length} ta mahsulot`
+                    `${showBoard ? boardGroups.reduce((n, g) => n + g.items.length, 0) + " ta brend, " : ""}${visible.length} ta tarif`
                   )}
                 </p>
               </div>
@@ -578,7 +596,7 @@ export default function Catalog() {
             ) : (
               <>
                 {/* Brendlar: botdagi «Obunani tanlang» tugmalari kabi */}
-                {!brand && !query.trim() && brands.length > 0 && (
+                {view !== "list" && !brand && !query.trim() && brands.length > 0 && (
                   <section className="mt-4">
                     <div className="flex items-center justify-between gap-3">
                       <h2 className="text-base font-bold">Obunani tanlang 👇</h2>
@@ -627,18 +645,49 @@ export default function Catalog() {
                       Qayta urinish
                     </button>
                   </div>
+                ) : showBoard ? (
+                  <BrandBoard groups={boardGroups} onBrand={openBrand} onCategory={openCategory} />
                 ) : visible.length > 0 ? (
                   <>
+                    {brand && (
+                      <button
+                        onClick={() => {
+                          setBrand(null);
+                          setCategory("all");
+                        }}
+                        className="mt-4 inline-flex items-center gap-1.5 text-sm font-bold text-h-accent hover:underline"
+                      >
+                        <ChevronRight className="size-4 rotate-180" /> Barcha brendlar
+                      </button>
+                    )}
+                    {view === "list" && (
+                      <div className="mt-4">
+                        <BayHead
+                          icon={brand ? undefined : activeCategory.icon}
+                          title={brand ?? (category === "all" ? "Barcha tariflar" : activeCategory.label)}
+                          note={`${visible.length} ta tarif`}
+                          color={CAT_COLORS[brand ? visible[0].category : category] ?? "#22d3ee"}
+                        />
+                      </div>
+                    )}
                     <div
                       className={
                         view === "grid"
                           ? "mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3"
                           : view === "compact"
                             ? "mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4"
-                            : "mt-4 space-y-3"
+                            : ""
                       }
                     >
-                      {visible.slice(0, limit).map((p) => (
+                      {visible.slice(0, limit).map((p) => view === "list" ? (
+                        <ProductRow
+                          key={p.id}
+                          product={p}
+                          color={CAT_COLORS[p.category] ?? "#22d3ee"}
+                          favorite={productFavs.favs.has(p.id)}
+                          onFavorite={() => productFavs.toggle(p.id)}
+                        />
+                      ) : (
                         <ProductCard
                           key={p.id}
                           product={p}
@@ -799,7 +848,7 @@ function ProductCard({
   const price = (
     <div>
       <p className="flex flex-wrap items-baseline gap-x-2">
-        <span className="text-xl font-bold">{formatPrice(p.price)} so‘m</span>
+        <span className="text-xl font-black italic text-h-gold">{formatPrice(p.price)} so‘m</span>
         {p.old_price && <span className="text-xs text-slate-400 line-through">{formatPrice(p.old_price)} so‘m</span>}
       </p>
       <p className="text-xs text-slate-400">/ {durationText(p.durations[0], p.duration_unit)}</p>
@@ -840,7 +889,8 @@ function ProductCard({
   ) : (
     <Link
       href={href}
-      className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand py-3 text-sm font-semibold text-white transition hover:bg-brand-dark active:scale-[0.98]"
+      className="metal w-full rounded-xl py-3 text-sm"
+      style={{ ["--neon" as string]: CAT_COLORS[p.category] }}
     >
       <Cart className="size-4.5" /> Sotib olish
     </Link>
@@ -868,41 +918,12 @@ function ProductCard({
         </h3>
         <p className="mt-1 text-[11px] text-slate-400">{durationLabel}</p>
         <div className="mt-auto flex items-end justify-between gap-2 pt-2">
-          <span className="text-sm font-extrabold">{formatPrice(p.price)} <span className="text-[11px] font-semibold text-slate-400">so‘m</span></span>
+          <span className="text-sm font-black italic text-h-gold">{formatPrice(p.price)} <span className="text-[11px] font-semibold text-slate-400">so‘m</span></span>
           {!soldOut && (
-            <Link href={href} aria-label="Sotib olish" className="grid size-8 shrink-0 place-items-center rounded-lg bg-brand text-white transition hover:bg-brand-dark">
+            <Link href={href} aria-label="Sotib olish" className="metal size-9 shrink-0 rounded-full" style={{ ["--neon" as string]: CAT_COLORS[p.category] }}>
               <Cart className="size-4" />
             </Link>
           )}
-        </div>
-      </article>
-    );
-  }
-
-  if (view === "list") {
-    return (
-      <article className={`flex flex-col gap-5 rounded-3xl p-5 ring-1 transition sm:flex-row sm:items-center ${cardTone}`}>
-        <Link href={href} className="size-20 shrink-0">{p.logo}</Link>
-        <div className="min-w-0 flex-1 space-y-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <h3 className="font-bold"><Link href={href} className="hover:text-brand">{p.name}</Link></h3>
-            {badge && <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${badge.className}`}>{badge.label}</span>}
-            {soldOut ? (
-              <span className="rounded-full bg-slate-900 px-2 py-0.5 text-[11px] font-bold text-white">Tugagan</span>
-            ) : (
-              discount > 0 && <span className="rounded-full bg-rose-500 px-2 py-0.5 text-[11px] font-bold text-white">-{discount}%</span>
-            )}
-          </div>
-          <p className="text-sm text-slate-500">{p.description}</p>
-          {chips}
-        </div>
-        <div className="flex shrink-0 flex-col gap-3 sm:w-56">
-          <div className="flex items-start justify-between">
-            {price}
-            {heart}
-          </div>
-          {stats}
-          {buy}
         </div>
       </article>
     );

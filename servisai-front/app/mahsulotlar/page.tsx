@@ -12,13 +12,13 @@ export const metadata: Metadata = {
 
 export default function ProductsPage() {
   return (
-    <>
+    <div className="home flex min-h-screen flex-col">
       {/* Katalog URL parametrlarini (?bolim=fragment) o‘qiydi */}
       <Suspense fallback={<div className="min-h-screen flex-1" />}>
         <Catalog />
       </Suspense>
       <Footer />
       <SuggestionWidget />
-    </>
+    </div>
   );
 }

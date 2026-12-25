@@ -4,7 +4,7 @@ import { isShown, type ShowroomLogo } from "../../lib/showroom";
 import { brandLogo, catalogCategories, isSoldOut, toCatalogProduct } from "../../mahsulotlar/catalog-data";
 
 /** Har bo‘limning neon rangi (ombordagi ramka, chiziq va tugmalar) */
-const CAT_COLORS: Record<string, string> = {
+export const CAT_COLORS: Record<string, string> = {
   chat: "#34d399",
   design: "#22d3ee",
   code: "#a78bfa",
@@ -15,6 +15,7 @@ const CAT_COLORS: Record<string, string> = {
 
 export type ShowItem = {
   key: string;
+  isBrand: boolean; // false — brendi yo‘q yakka mahsulot
   name: string;
   logo: ReactNode;
   price: number | null;
@@ -39,6 +40,7 @@ export function groupProducts(products: Product[]): ShowGroup[] {
       if (!cur) {
         map.set(k, {
           key: k,
+          isBrand: Boolean(p.brand),
           name: p.brand ?? p.name,
           logo: p.brand ? brandLogo(p.brand, p.logo_url) : p.logo,
           price: ok ? p.price : null,

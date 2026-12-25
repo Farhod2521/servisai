@@ -3,12 +3,9 @@
 import Link from "next/link";
 import { useMemo } from "react";
 import { useProducts } from "../../lib/products";
-import { formatPrice } from "../../mahsulotlar/catalog-data";
 import { useSupport } from "../SupportLink";
 import { ArrowRight, CartFilled, Grid, Headset, Send, Users, Wallet } from "../icons";
 import { groupProducts } from "./groups";
-
-const PER_BAY = 6;
 
 /** Raqamlar qatori: tariflar, brendlar, yordam */
 function Stats({ total, brands }: { total: number; brands: number }) {
@@ -18,7 +15,7 @@ function Stats({ total, brands }: { total: number; brands: number }) {
     { icon: <Headset className="size-6" />, value: "24/7", label: "yordam" },
   ];
   return (
-    <ul className="mb-14 grid grid-cols-3 divide-x divide-h-line rounded-3xl bg-h-panel py-5 ring-1 ring-h-line sm:py-7">
+    <ul className="grid grid-cols-3 divide-x divide-h-line rounded-3xl bg-h-panel py-5 ring-1 ring-h-line sm:py-7">
       {stats.map((s) => (
         <li key={s.label} className="flex flex-col items-center justify-center gap-2 px-2 text-center sm:flex-row sm:gap-4 sm:text-left">
           <span className="grid size-11 shrink-0 place-items-center rounded-full bg-h-veil text-h-accent sm:size-14">{s.icon}</span>
@@ -32,71 +29,14 @@ function Stats({ total, brands }: { total: number; brands: number }) {
   );
 }
 
-/** “Ombordagi barcha servislar”: bo‘limlar ustunlarda, har birida brendlar va eng arzon narx */
-export function PriceBoard() {
-  const { products, loading } = useProducts();
-  const groups = useMemo(() => groupProducts(products ?? []), [products]);
-
+/** Hero ostidagi raqamlar. Brendlar ro‘yxatining o‘zi “Mahsulotlar” sahifasida */
+export function StatsBand() {
+  const { products } = useProducts();
+  const brands = useMemo(() => groupProducts(products ?? []).reduce((n, g) => n + g.items.length, 0), [products]);
   return (
-    <section id="narxlar" className="keep-light relative scroll-mt-20 bg-h-bg text-h-ink">
-      <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
-        <div className="absolute -left-40 top-20 size-[30rem] rounded-full bg-[#1d4ed8]/20 blur-3xl" />
-        <div className="absolute -right-40 bottom-0 size-[28rem] rounded-full bg-[#7c3aed]/15 blur-3xl" />
-      </div>
-      <div className="relative mx-auto max-w-7xl px-4 py-10 sm:px-6 md:pb-20 md:pt-12">
-        <Stats total={products?.length ?? 0} brands={groups.reduce((n, g) => n + g.items.length, 0)} />
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <h2 className="text-[clamp(2rem,5vw,3.2rem)] font-black italic leading-none tracking-tight">Ombordagi barcha servislar</h2>
-            <p className="mt-3 max-w-xl text-h-soft">Narxlar so‘mda, eng arzon tarifdan. Brendni bosing — barcha tariflari ochiladi.</p>
-          </div>
-          <Link href="/mahsulotlar" className="metal min-h-11 rounded-xl px-6 text-sm">
-            Katalogni ochish <ArrowRight className="size-4" />
-          </Link>
-        </div>
-
-        <div className="mt-10 gap-x-14 md:columns-2">
-          {loading
-            ? [0, 1, 2, 3].map((i) => <div key={i} className="mb-10 h-72 break-inside-avoid animate-pulse rounded-3xl bg-h-veil" />)
-            : groups.map((g) => (
-                <div key={g.id} className="mb-12 break-inside-avoid" style={{ ["--neon" as string]: g.color }}>
-                  <div className="flex items-center justify-between gap-3 border-b-4 pb-2.5" style={{ borderColor: g.color }}>
-                    <h3 className="flex items-center gap-2.5 text-xl font-extrabold">
-                      <span className="text-h-accent [&_svg]:size-5">{g.icon}</span>
-                      {g.label}
-                    </h3>
-                    <span className="text-xs font-semibold text-h-soft">{g.items.length} ta brend</span>
-                  </div>
-                  {g.items.slice(0, PER_BAY).map((it) => (
-                    <Link
-                      key={it.key}
-                      href={it.href}
-                      className={`group grid min-h-[68px] grid-cols-[42px_1fr_auto_44px] items-center gap-3 border-b border-h-line py-2 transition hover:bg-h-veil ${it.soldOut ? "opacity-50" : ""}`}
-                    >
-                      <span className="size-10 overflow-hidden rounded-xl text-[10px]">{it.logo}</span>
-                      <span className="min-w-0">
-                        <b className="block truncate font-extrabold leading-tight">{it.name}</b>
-                        <small className="text-sm text-h-soft">{it.soldOut ? "Hozircha tugagan" : `${it.count} ta tarif`}</small>
-                      </span>
-                      <span className="whitespace-nowrap text-right text-lg font-black italic text-h-gold">
-                        {it.price !== null ? `${formatPrice(it.price)} dan` : "—"}
-                      </span>
-                      <span className="metal size-11 rounded-full text-xl transition group-hover:scale-110" aria-hidden>
-                        +
-                      </span>
-                    </Link>
-                  ))}
-                  {g.items.length > PER_BAY && (
-                    <Link
-                      href={`/mahsulotlar?kategoriya=${g.id}`}
-                      className="mt-3 inline-flex items-center gap-1.5 text-sm font-bold text-h-accent hover:underline"
-                    >
-                      Yana {g.items.length - PER_BAY} ta brend <ArrowRight className="size-4" />
-                    </Link>
-                  )}
-                </div>
-              ))}
-        </div>
+    <section className="keep-light bg-h-bg text-h-ink">
+      <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 md:py-12">
+        <Stats total={products?.length ?? 0} brands={brands} />
       </div>
     </section>
   );

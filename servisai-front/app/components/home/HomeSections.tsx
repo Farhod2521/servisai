@@ -96,7 +96,7 @@ export function OrderBand() {
     { icon: <Send className="size-6" />, title: tr("Ma’lumotni oling"), text: tr("Servis tez faollashtiriladi, ma’lumotlar sizga yuboriladi.") },
   ];
   return (
-    <section id="qanday" className="keep-light scroll-mt-20 relative overflow-hidden bg-[image:var(--h-band)] text-h-ink">
+    <section id="qanday" className="keep-light scroll-mt-24 relative overflow-hidden bg-[image:var(--h-band)] text-h-ink">
       <div className="mx-auto grid max-w-7xl items-center gap-10 px-4 py-16 sm:px-6 md:grid-cols-[1.1fr_1fr] md:py-20">
         <div>
           <h2 className="text-[clamp(2rem,5vw,3.2rem)] font-black italic leading-none tracking-tight">{tr("Buyurtma berish — 3 qadam")}</h2>

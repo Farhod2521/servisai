@@ -1,23 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { useAuth } from "./auth/AuthProvider";
 import UserMenu, { accountLinksFor } from "./auth/UserMenu";
 import { Cart, Close, LogOut, Menu, Search } from "./icons";
 import LangSwitch from "./LangSwitch";
 import LogoMark from "./LogoMark";
+import NavDock from "./NavDock";
 import ThemeToggle from "./ThemeToggle";
 import { tr } from "../lib/i18n";
-
-const links = [
-  { href: "/", label: "Bosh sahifa" },
-  { href: "/mahsulotlar", label: "Mahsulotlar" },
-  { href: "/#afzalliklar", label: "Afzalliklar" },
-  { href: "/#faq", label: "FAQ" },
-  { href: "#aloqa", label: "Aloqa" },
-];
 
 export function Brand() {
   return (
@@ -46,7 +38,6 @@ type HeaderProps = {
 
 export default function Header({ search, cartCount = 0 }: HeaderProps) {
   const [open, setOpen] = useState(false);
-  const pathname = usePathname();
   const { user, openLogin, logout } = useAuth();
 
   const searchInput = search && (
@@ -64,24 +55,10 @@ export default function Header({ search, cartCount = 0 }: HeaderProps) {
 
   return (
     <header className="sticky top-0 z-50 border-b border-slate-100 bg-white/90 backdrop-blur-md">
-      <div className="mx-auto flex h-16 max-w-[1440px] items-center justify-between gap-2 px-4 sm:gap-4 sm:px-6">
+      <div className="mx-auto flex h-16 max-w-[1440px] items-center justify-between gap-2 px-4 sm:gap-4 sm:px-6 lg:h-20">
         <Brand />
 
-        <nav className="hidden items-center gap-1 lg:flex">
-          {links.map((l) => (
-            <Link
-              key={l.label}
-              href={l.href}
-              className={`whitespace-nowrap rounded-lg px-3.5 py-2 text-sm font-medium transition-colors ${
-                pathname === l.href
-                  ? "bg-brand-soft text-brand"
-                  : "text-slate-700 hover:text-brand"
-              }`}
-            >
-              {tr(l.label)}
-            </Link>
-          ))}
-        </nav>
+        <NavDock id="nav-dock" className="hidden w-[480px] shrink-0 lg:block" />
 
         {search && (
           <div className="hidden max-w-md flex-1 xl:block">{searchInput}</div>
@@ -129,21 +106,8 @@ export default function Header({ search, cartCount = 0 }: HeaderProps) {
       )}
 
       {open && (
-        <nav className="border-t border-slate-100 bg-white px-4 py-3 lg:hidden">
-          {links.map((l) => (
-            <Link
-              key={l.label}
-              href={l.href}
-              onClick={() => setOpen(false)}
-              className={`block rounded-lg px-3 py-2.5 text-sm font-medium hover:bg-brand-soft hover:text-brand ${
-                pathname === l.href
-                  ? "bg-brand-soft text-brand"
-                  : "text-slate-700"
-              }`}
-            >
-              {tr(l.label)}
-            </Link>
-          ))}
+        <div className="border-t border-slate-100 bg-white px-4 py-3 lg:hidden">
+          <NavDock id="nav-dock-m" className="mx-auto max-w-[480px]" onPick={() => setOpen(false)} />
           <div className="mt-2 border-t border-slate-100 pt-2">
             <ThemeToggle withLabel className="sm:hidden" />
             {user ? (
@@ -180,7 +144,7 @@ export default function Header({ search, cartCount = 0 }: HeaderProps) {
               </button>
             )}
           </div>
-        </nav>
+        </div>
       )}
     </header>
   );

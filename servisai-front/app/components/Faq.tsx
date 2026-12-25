@@ -7,7 +7,7 @@ import { tr } from "../lib/i18n";
 
 export default function Faq() {
   return (
-    <section id="faq" className="mx-auto max-w-6xl scroll-mt-20 px-4 pb-20 sm:px-6">
+    <section id="faq" className="mx-auto max-w-6xl scroll-mt-24 px-4 pb-20 sm:px-6">
       <SectionHeading badge={tr("Ko‘p so‘raladigan savollar")} title={tr("Tez-tez so‘raladigan savollar")} />
       <div className="mt-10 grid items-start gap-4 md:grid-cols-2">
         {faqs.map((f) => (

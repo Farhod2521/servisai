@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useProducts } from "../../lib/products";
 import { useShowroomLogos } from "../../lib/showroom";
 import { formatPrice } from "../../mahsulotlar/catalog-data";
+import { useDock } from "../dock";
 import { ArrowRight, Bolt, Headset, Shield } from "../icons";
 import { groupProducts, showcaseGroups, type ShowGroup } from "./groups";
 import { tr } from "../../lib/i18n";
@@ -169,7 +170,7 @@ export default function Showroom() {
           const dx = e.clientX - s.x;
           if (Math.abs(dx) > 36 && Math.abs(dx) > Math.abs(e.clientY - s.y)) go(dx < 0 ? 1 : -1);
         }}
-        className="relative h-[calc(100svh-4rem)] max-h-[1100px] min-h-[600px] touch-pan-y select-none outline-none"
+        className="relative h-[calc(100svh-4rem)] lg:h-[calc(100svh-5rem)] max-h-[1100px] min-h-[600px] touch-pan-y select-none outline-none"
       >
         {/* WebGL bo‘lmasa yoki yuklanayotganda: tanlangan servis logotipi katta ko‘rinishda */}
         {(failed || !ready) && item && (
@@ -303,44 +304,12 @@ function Arrow({ dir, onClick, className }: { dir: 1 | -1; onClick: () => void; 
   );
 }
 
-/** Shar ostida chuqurchasi bor panel shakli; x — shar markazi, w — panel eni */
-function notch(x: number, w: number) {
-  const T0 = 22, B = 80, r = 26, h = 48, d = 36;
-  return `M${r} ${T0}L${Math.max(r, x - h)} ${T0}C${x - h * 0.5} ${T0} ${x - h * 0.62} ${T0 + d} ${x} ${T0 + d}C${x + h * 0.62} ${T0 + d} ${x + h * 0.5} ${T0} ${Math.min(w - r, x + h)} ${T0}L${w - r} ${T0}Q${w} ${T0} ${w} ${T0 + r}Q${w} ${B} ${w - r} ${B}L${r} ${B}Q0 ${B} 0 ${B - r}Q0 ${T0} ${r} ${T0}Z`;
-}
+const DOCK_SHAPE = { top: 22, bottom: 80, r: 26, h: 48, d: 36, pad: 0 };
 
 /** Pastdagi bo‘limlar paneli: tanlangan bo‘lim ustida metall shar, u bilan birga chuqurcha ham suriladi */
 function Dock({ groups, cat, onPick }: { groups: ShowGroup[]; cat: number; onPick: (i: number) => void }) {
   const n = groups.length;
-  const root = useRef<HTMLDivElement>(null);
-  const path = useRef<SVGPathElement>(null);
-  const ball = useRef<HTMLDivElement>(null);
-  const at = useRef<number | null>(null);
-
-  useEffect(() => {
-    let raf = 0;
-    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const step = () => {
-      const w = root.current?.clientWidth ?? 0;
-      if (!w || !path.current || !ball.current) return;
-      const to = (cat + 0.5) / n;
-      const cur = at.current ?? to;
-      const x = still || Math.abs(to - cur) < 0.001 ? to : cur + (to - cur) * 0.17;
-      at.current = x;
-      path.current.setAttribute("d", notch(x * w, w));
-      ball.current.style.left = `${x * w}px`;
-      if (x !== to) raf = requestAnimationFrame(step);
-    };
-    const ro = new ResizeObserver(() => {
-      cancelAnimationFrame(raf);
-      step();
-    });
-    if (root.current) ro.observe(root.current);
-    return () => {
-      cancelAnimationFrame(raf);
-      ro.disconnect();
-    };
-  }, [cat, n]);
+  const { root, path, ball } = useDock(DOCK_SHAPE, cat, n);
 
   return (
     <div ref={root} className="absolute bottom-3 left-1/2 z-20 h-[86px] w-[min(94vw,520px)] -translate-x-1/2" role="group" aria-label={tr("Bo‘limlar")}>

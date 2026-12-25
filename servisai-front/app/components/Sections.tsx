@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import heroImage from "@/public/hero.png";
 import SectionHeading from "./SectionHeading";
-import { ArrowRight, Bolt, CartFilled, Headset, ShieldFilled, Send, Tag, Wallet } from "./icons";
+import { ArrowRight, Bolt, CartFilled, Headset, ShieldFilled, Send, Tag, Wallet } from "./icons";
 import { tr } from "../lib/i18n";
 
 export function PromoBanner() {
@@ -47,7 +47,7 @@ const steps = [
 
 export function HowItWorks() {
   return (
-    <section id="qanday" className="mx-auto max-w-6xl scroll-mt-20 px-4 py-20 sm:px-6">
+    <section id="qanday" className="mx-auto max-w-6xl scroll-mt-24 px-4 py-20 sm:px-6">
       <SectionHeading badge={tr("Qanday ishlaydi?")} title={tr("Xarid qilish juda oson")} subtitle={tr("Atigi 3 qadamda servisni faollashtiring")} />
       <div className="mt-12 grid gap-10 md:grid-cols-[1fr_auto_1fr_auto_1fr] md:items-start">
         {steps.map((s, i) => (
@@ -81,7 +81,7 @@ const features = [
 
 export function Features() {
   return (
-    <section id="afzalliklar" className="mx-auto max-w-7xl scroll-mt-20 px-4 pb-20 sm:px-6">
+    <section id="afzalliklar" className="mx-auto max-w-7xl scroll-mt-24 px-4 pb-20 sm:px-6">
       <SectionHeading badge={tr("Nega bizni tanlashadi?")} title={tr("Bizning afzalliklarimiz")} />
       <div className="mt-10 grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">
         {features.map((f) => (

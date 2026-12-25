@@ -1,28 +1,30 @@
 import Header from "./components/Header";
-import Hero from "./components/Hero";
-import Products from "./components/Products";
-import { CallToAction, Features, HowItWorks, PromoBanner } from "./components/Sections";
+import Showroom from "./components/home/Showroom";
+import { FragmentStrip, OrderBand, PriceBoard } from "./components/home/HomeSections";
+import { Features } from "./components/Sections";
 import Testimonials from "./components/Testimonials";
 import Faq from "./components/Faq";
 import Footer from "./components/Footer";
 import AnnouncementPopup from "./components/AnnouncementPopup";
 
+// Bosh sahifa doim to‘q neon uslubda (.home-dark): 3D vitrina, narxlar ombori, Fragment, buyurtma
 export default function Home() {
   return (
-    <>
+    <div className="home-dark flex min-h-screen flex-col">
       <Header />
       <main className="flex-1">
-        <Hero />
-        <Products />
-        <PromoBanner />
-        <HowItWorks />
-        <Features />
+        <Showroom />
+        <PriceBoard />
+        <FragmentStrip />
+        <OrderBand />
+        <div className="pt-20">
+          <Features />
+        </div>
         <Testimonials />
         <Faq />
-        <CallToAction />
       </main>
       <Footer />
       <AnnouncementPopup />
-    </>
+    </div>
   );
 }

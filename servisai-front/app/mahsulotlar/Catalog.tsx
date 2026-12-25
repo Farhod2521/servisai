@@ -79,8 +79,12 @@ export default function Catalog() {
 
   const [section, setSection] = useState<Section>(params.get("bolim") === "fragment" ? "fragment" : "services");
   const [query, setQuery] = useState(params.get("q") ?? "");
-  const [category, setCategory] = useState<ProductCategory | "all">("all");
-  const [brand, setBrand] = useState<string | null>(null);
+  // Bosh sahifadagi havolalar: ?brend=ChatGPT, ?kategoriya=chat
+  const initialCat = params.get("kategoriya");
+  const [category, setCategory] = useState<ProductCategory | "all">(
+    catalogCategories.some((c) => c.id === initialCat) ? (initialCat as ProductCategory) : "all",
+  );
+  const [brand, setBrand] = useState<string | null>(params.get("brend"));
   const [brandQuery, setBrandQuery] = useState("");
   const [allBrands, setAllBrands] = useState(false);
   const [sort, setSort] = useState<SortId>("popular");

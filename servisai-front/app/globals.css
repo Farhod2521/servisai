@@ -45,7 +45,8 @@ body {
    <html class="dark"> bo‘lsa, ranglar o‘zgaruvchilari body ichida almashtiriladi:
    oq yuzalar to‘q ko‘k, slate shkalasi teskari, och rangli fonlar to‘q tusga o‘tadi.
    `.keep-light` (masalan, logo plitkalari) ichida asl och ranglar qoladi. */
-@custom-variant dark (&:where(.dark, .dark *));
+/* .home-dark — bosh sahifa: foydalanuvchi mavzusidan qat’i nazar doim to‘q neon */
+@custom-variant dark (&:where(.dark, .dark *, .home-dark, .home-dark *));
 
 :root {
   --light-white: var(--color-white);
@@ -163,13 +164,15 @@ body {
   --light-rose-950: var(--color-rose-950);
 }
 
-.dark {
+.dark,
+.home-dark {
   color-scheme: dark;
   --background: #0b1020;
   --foreground: #e6eaf5;
 }
 
-.dark body {
+.dark body,
+.home-dark {
   --color-white: #131a2e;
   --brand: #3d74ff;
   --brand-dark: #2a5ef0;
@@ -294,15 +297,22 @@ body {
 .dark body [class*="bg-white/1"],
 .dark body [class*="bg-white/2"],
 .dark body [class*="bg-white/3"],
-.dark body [class*="ring-white/"] {
+.dark body [class*="ring-white/"],
+.home-dark [class*="text-white"],
+.home-dark [class*="bg-white/1"],
+.home-dark [class*="bg-white/2"],
+.home-dark [class*="bg-white/3"],
+.home-dark [class*="ring-white/"] {
   --color-white: #fff;
 }
 /* …lekin ularning ichidagi oddiy oq kartochka/tugmalar baribir to‘q bo‘ladi */
-:where(.dark body [class*="text-white"] *, .dark body [class*="bg-white/1"] *, .dark body [class*="bg-white/2"] *, .dark body [class*="bg-white/3"] *) {
+:where(.dark body [class*="text-white"] *, .dark body [class*="bg-white/1"] *, .dark body [class*="bg-white/2"] *, .dark body [class*="bg-white/3"] *),
+:where(.home-dark [class*="text-white"] *, .home-dark [class*="bg-white/1"] *, .home-dark [class*="bg-white/2"] *, .home-dark [class*="bg-white/3"] *) {
   --color-white: #131a2e;
 }
 
-.dark body .keep-light {
+.dark body .keep-light,
+.home-dark .keep-light {
   --color-white: var(--light-white);
   --color-slate-50: var(--light-slate-50);
   --color-slate-100: var(--light-slate-100);
@@ -419,31 +429,41 @@ body {
 }
 
 /* Doim to‘q bo‘lishi kerak bo‘lgan joylar (modal fon, “Tugagan” belgilari) */
-.dark body [class*="bg-slate-900/"] {
+.dark body [class*="bg-slate-900/"],
+.home-dark [class*="bg-slate-900/"] {
   background-color: rgb(2 6 23 / 0.65);
 }
-.dark body .bg-slate-900 {
+.dark body .bg-slate-900,
+.home-dark .bg-slate-900 {
   background-color: #020617;
 }
-.dark body .bg-slate-800 {
+.dark body .bg-slate-800,
+.home-dark .bg-slate-800 {
   background-color: #0f172a;
 }
 
-.dark .text-\[\#0b1437\] {
+.dark .text-\[\#0b1437\],
+.home-dark .text-\[\#0b1437\] {
   color: var(--foreground);
 }
 
 /* Och rangli dekor gradiyentlar */
 .dark body [class*="from-[#f"]:not(.keep-light, .keep-light *),
-.dark body [class*="from-[#e"]:not(.keep-light, .keep-light *) {
+.dark body [class*="from-[#e"]:not(.keep-light, .keep-light *),
+.home-dark [class*="from-[#f"]:not(.keep-light, .keep-light *),
+.home-dark [class*="from-[#e"]:not(.keep-light, .keep-light *) {
   --tw-gradient-from: #131a2e;
 }
 .dark body [class*="via-[#f"]:not(.keep-light, .keep-light *),
-.dark body [class*="via-[#e"]:not(.keep-light, .keep-light *) {
+.dark body [class*="via-[#e"]:not(.keep-light, .keep-light *),
+.home-dark [class*="via-[#f"]:not(.keep-light, .keep-light *),
+.home-dark [class*="via-[#e"]:not(.keep-light, .keep-light *) {
   --tw-gradient-via: #172041;
 }
 .dark body [class*="to-[#e"]:not(.keep-light, .keep-light *),
-.dark body [class*="to-[#d"]:not(.keep-light, .keep-light *) {
+.dark body [class*="to-[#d"]:not(.keep-light, .keep-light *),
+.home-dark [class*="to-[#e"]:not(.keep-light, .keep-light *),
+.home-dark [class*="to-[#d"]:not(.keep-light, .keep-light *) {
   --tw-gradient-to: #1a2647;
 }
 
@@ -558,4 +578,67 @@ body {
   from {
     transform: translateX(-100%);
   }
+}
+
+/* ---------- Bosh sahifa: to‘q neon “ombor” uslubi ---------- */
+.home-dark {
+  --background: #040b2e;
+  --color-white: #0b1440;
+  --brand-soft: #14215a;
+  --color-slate-50: #0d1849;
+  --color-slate-100: #16225a;
+  --color-slate-200: #22306b;
+  background: var(--background);
+  color: var(--foreground);
+  --neon: #22d3ee;
+  --gold: #ffd21f;
+}
+.home-dark header {
+  background: rgb(3 8 34 / 0.72);
+  border-color: rgb(130 165 255 / 0.14);
+}
+/* Metall tugma: kumush gradient, pastida neon chiziq, ustidan yaltiroq o‘tadi */
+.metal {
+  position: relative;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  border: 0;
+  background: linear-gradient(180deg, #fdfefe 0%, #cdd3da 18%, #8d959f 46%, #626a74 52%, #bcc3cb 66%, #f4f6f8 82%, #a0a8b1 100%);
+  color: #080c18;
+  font-weight: 900;
+  font-style: italic;
+  text-shadow: 0 1px 0 rgb(255 255 255 / 0.7);
+  box-shadow: inset 0 -4px 0 var(--neon, #22d3ee), 0 6px 26px color-mix(in srgb, var(--neon, #22d3ee) 45%, transparent);
+  transition: transform 0.12s, filter 0.2s;
+}
+.metal::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 -40%;
+  width: 34%;
+  background: linear-gradient(100deg, transparent, rgb(255 255 255 / 0.9), transparent);
+  animation: metal-shine 3.4s infinite;
+}
+.metal:hover {
+  filter: brightness(1.1);
+}
+.metal:active {
+  transform: scale(0.96);
+}
+@keyframes metal-shine {
+  0%, 45% { left: -40%; }
+  100% { left: 130%; }
+}
+.neon-text {
+  text-shadow: 0 0 18px color-mix(in srgb, var(--neon, #22d3ee) 70%, transparent);
+}
+@keyframes float-y {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-10px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .metal::after { animation: none; }
 }

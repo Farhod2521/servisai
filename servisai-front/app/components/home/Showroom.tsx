@@ -185,8 +185,12 @@ export default function Showroom() {
         {(failed || !ready) && item && (
           <div aria-hidden className="pointer-events-none absolute inset-0 grid place-items-center md:pl-[34%]">
             <div className="absolute size-[460px] rounded-full bg-[#6d5dfc] opacity-25 blur-3xl md:left-[52%]" />
-            <div className="relative grid size-44 animate-[float-y_4s_ease-in-out_infinite] place-items-center rounded-[2.4rem] bg-gradient-to-br from-[#ffffff] to-[#e4e6ff] p-7 shadow-[0_0_60px_rgba(109,93,252,.55)] sm:size-56">
-              <div className="size-full overflow-hidden rounded-2xl">{item.logo}</div>
+            <div className="relative flex flex-col items-center">
+              <div className="relative z-10 grid size-44 animate-[float-y_4s_ease-in-out_infinite] place-items-center rounded-[2.4rem] bg-gradient-to-br from-[#ffffff] to-[#e4e6ff] p-7 shadow-[0_0_60px_rgba(109,93,252,.55)] sm:size-56">
+                <div className="size-full overflow-hidden rounded-2xl">{item.logo}</div>
+              </div>
+              {/* eslint-disable-next-line @next/next/no-img-element -- dekor rasm */}
+              <img src="/podium.png" alt="" className="-mt-16 w-[340px] max-w-none sm:-mt-20 sm:w-[440px]" />
             </div>
           </div>
         )}

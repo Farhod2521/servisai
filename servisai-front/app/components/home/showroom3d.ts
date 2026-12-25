@@ -91,7 +91,6 @@ export function createWorld(host: HTMLElement, groups: WorldGroup[], opts: { sti
   const blue = new T.PointLight("#3b82f6", 40, 14, 1.5);
   scene.add(violet, blue);
 
-  const neon = (c: string, k = 2.6) => new T.MeshBasicMaterial({ color: new T.Color(c).multiplyScalar(k * 0.42), toneMapped: false });
   const glowTex = canvasTex(64, 64, (g) => {
     const r = g.createRadialGradient(32, 32, 0, 32, 32, 32);
     r.addColorStop(0, "#fff");
@@ -106,37 +105,26 @@ export function createWorld(host: HTMLElement, groups: WorldGroup[], opts: { sti
       new T.MeshBasicMaterial({ map: glowTex, color: c, transparent: true, opacity: o, blending: T.AdditiveBlending, depthWrite: false }),
     );
 
-  /* Markaziy tag: to‘q yaltiroq disk, ostida binafsha-pushti neon halqa, ustida ko‘k halqa */
+  /* Markaziy tag: tayyor neon podium rasmi (public/podium.png), doim kameraga qaragan tekislikda */
   const stage = new T.Group();
   scene.add(stage);
+  const PODIUM_W = 6.6;
+  const PODIUM_H = PODIUM_W * (466 / 1400);
+  const podiumTex = new T.TextureLoader().load("/podium.png");
+  podiumTex.colorSpace = T.SRGBColorSpace;
+  podiumTex.anisotropy = 8;
   const podium = new T.Mesh(
-    new T.CylinderGeometry(2.25, 2.4, 0.42, 96),
-    new T.MeshPhysicalMaterial({ color: "#141a4a", metalness: 0.6, roughness: 0.25, clearcoat: 1, clearcoatRoughness: 0.15 }),
+    new T.PlaneGeometry(PODIUM_W, PODIUM_H),
+    new T.MeshBasicMaterial({ map: podiumTex, transparent: true, depthWrite: false, toneMapped: false }),
   );
-  podium.position.y = 0.21;
+  // Rasmdagi ustki ellips markazi balandligining 34% ida — plitka aynan shu yuzaga “qo‘nadi”
+  podium.position.set(0, 0.5 - (0.5 - 0.343) * PODIUM_H, -0.2);
+  podium.renderOrder = -1;
   stage.add(podium);
-  const podTop = new T.Mesh(
-    new T.CylinderGeometry(1.95, 1.95, 0.08, 96),
-    new T.MeshPhysicalMaterial({ color: "#2a2f7a", metalness: 0.3, roughness: 0.2, clearcoat: 1, emissive: "#3b3fd0", emissiveIntensity: 0.35 }),
-  );
-  podTop.position.y = 0.46;
-  stage.add(podTop);
-  const ringLow = new T.Mesh(new T.TorusGeometry(2.38, 0.05, 12, 140), neon("#d946ef", 3.2));
-  ringLow.rotation.x = Math.PI / 2;
-  ringLow.position.y = 0.04;
-  stage.add(ringLow);
-  const ringTop = new T.Mesh(new T.TorusGeometry(1.98, 0.03, 10, 140), neon("#60a5fa", 3));
-  ringTop.rotation.x = Math.PI / 2;
-  ringTop.position.y = 0.5;
-  stage.add(ringTop);
-  const floorGlow = halo("#a855f7", 0.55, 9, 9);
+  const floorGlow = halo("#a855f7", 0.35, 8, 8);
   floorGlow.rotation.x = -Math.PI / 2;
   floorGlow.position.y = 0.01;
   stage.add(floorGlow);
-  const topGlow = halo("#3b82f6", 0.5, 4.2, 4.2);
-  topGlow.rotation.x = -Math.PI / 2;
-  topGlow.position.y = 0.52;
-  stage.add(topGlow);
   const backGlow = halo("#6d5dfc", 0.45, 7.5, 7.5);
   backGlow.position.set(0, 2.2, -1.2);
   stage.add(backGlow);
@@ -153,7 +141,7 @@ export function createWorld(host: HTMLElement, groups: WorldGroup[], opts: { sti
   const tokenGeo = new T.ExtrudeGeometry(roundedRect(0.5), { depth: 0.42, bevelEnabled: true, bevelSize: 0.13, bevelThickness: 0.16, bevelSegments: 5, curveSegments: 14 });
   tokenGeo.translate(0, 0, -0.21);
   const shell = new T.MeshPhysicalMaterial({ color: "#eef0ff", metalness: 0, roughness: 0.18, clearcoat: 1, clearcoatRoughness: 0.08, sheen: 0.4, sheenColor: new T.Color("#c4b5fd") });
-  const disposables: { dispose(): void }[] = [tokenGeo, glowTex, shell];
+  const disposables: { dispose(): void }[] = [tokenGeo, glowTex, shell, podiumTex];
 
   type Slot = { token: T.Group; glow: T.Mesh };
   const zones = groups.map((grp) => {
@@ -259,8 +247,10 @@ export function createWorld(host: HTMLElement, groups: WorldGroup[], opts: { sti
       });
     });
 
-    ringLow.scale.setScalar(1 + live.pop * 0.06 + Math.sin(t * 2) * 0.004);
-    (floorGlow.material as T.MeshBasicMaterial).opacity = 0.5 + 0.08 * Math.sin(t * 2.2) + live.pop * 0.3;
+    // Podium kameraga qarab turadi; tanlanganda bir oz “nafas oladi”
+    podium.quaternion.copy(cam.quaternion);
+    podium.scale.setScalar(1 + live.pop * 0.05 + Math.sin(t * 2) * 0.004);
+    (floorGlow.material as T.MeshBasicMaterial).opacity = 0.3 + 0.06 * Math.sin(t * 2.2) + live.pop * 0.3;
     pts.rotation.y = t * 0.03;
     violet.position.set(stage.position.x - 3.5, 3, 3);
     blue.position.set(stage.position.x + 3.5, 2.5, 3);
@@ -349,7 +339,7 @@ export async function logoCanvas(el: HTMLElement | null, fallback: { name: strin
     clone.setAttribute("style", `color:${ink}`);
     if (!clone.getAttribute("xmlns")) clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
     // Oq rangda chizilgan qismlar oq plitkada ko‘rinmay qoladi — ularni ham logo rangiga o‘tkazamiz
-    clone.querySelectorAll("[stroke='#fff'],[fill='#fff']").forEach((n) => {
+    [clone, ...clone.querySelectorAll("[stroke='#fff'],[fill='#fff']")].forEach((n) => {
       if (n.getAttribute("stroke") === "#fff") n.setAttribute("stroke", ink);
       if (n.getAttribute("fill") === "#fff") n.setAttribute("fill", ink);
     });

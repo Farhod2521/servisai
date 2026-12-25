@@ -6,6 +6,7 @@ import logging
 
 import httpx
 
+from . import bot_text
 from .config import settings
 from .models import Order, OrderStatus, TopUp, User
 
@@ -50,11 +51,25 @@ def topup_keyboard(topup_id: int) -> dict:
     return {
         "inline_keyboard": [
             [
-                {"text": "✅ Tasdiqlash", "callback_data": f"topup:approve:{topup_id}"},
-                {"text": "❌ Rad etish", "callback_data": f"topup:reject:{topup_id}"},
+                {"text": "✅ Tasdiqlash", "style": "success", "callback_data": f"topup:approve:{topup_id}"},
+                {"text": "❌ Rad etish", "style": "danger", "callback_data": f"topup:reject:{topup_id}"},
             ]
         ]
     }
+
+
+def order_keyboard(order: Order) -> dict | None:
+    """Admin xabaridagi holat tugmalari; tugagan buyurtmada — yo'q."""
+    if order.status in (OrderStatus.completed, OrderStatus.cancelled):
+        return None
+    rows = [[
+        {"text": "🚀 Bajarildi", "style": "success", "callback_data": f"a_done:{order.id}"},
+        {"text": "❌ Bekor (pul qaytadi)", "style": "danger", "callback_data": f"a_ref:{order.id}"},
+    ]]
+    # «tg-…» (raqam, Stars, Premium) navbatini fon jarayoni status bo'yicha oladi — qo'lda «qabul» uni to'xtatib qo'yardi
+    if order.status != OrderStatus.processing and not (order.product_id or "").startswith("tg-"):
+        rows.insert(0, [{"text": "✅ Qabul qilish", "style": "primary", "callback_data": f"a_acc:{order.id}"}])
+    return {"inline_keyboard": rows}
 
 
 async def send_topup_to_admin(topup: TopUp, user: User, file_name: str, content: bytes, content_type: str) -> bool:
@@ -65,6 +80,7 @@ async def send_topup_to_admin(topup: TopUp, user: User, file_name: str, content:
     method, field = ("sendPhoto", "photo") if is_photo else ("sendDocument", "document")
     url = f"https://api.telegram.org/bot{settings.telegram_bot_token}/{method}"
     delivered = False
+    relay: list[tuple[int, int]] = []
     async with httpx.AsyncClient(timeout=30) as client:
         for chat_id in settings.admin_chat_ids:
             data = {
@@ -75,33 +91,67 @@ async def send_topup_to_admin(topup: TopUp, user: User, file_name: str, content:
             }
             try:
                 res = await client.post(url, data=data, files={field: (file_name, content, content_type)})
-                if res.json().get("ok"):
+                if (body := res.json()).get("ok"):
                     delivered = True
+                    relay.append((body["result"]["chat"]["id"], body["result"]["message_id"]))
                 else:
                     log.warning("Chekni %s ga yuborib bo‘lmadi: %s", chat_id, res.text)
             except (httpx.HTTPError, ValueError):
                 log.warning("Chekni yuborib bo‘lmadi", exc_info=True)
+    await _save_relay(relay, user.telegram_id)
     return delivered
 
 
-async def send_message(chat_id: int | str, text: str, reply_markup: dict | None = None) -> None:
+async def _save_relay(pairs: list[tuple[int, int]], telegram_id: int | None) -> None:
+    try:
+        await bot_text.remember_relay(pairs, telegram_id)
+    except Exception:  # noqa: BLE001 — yozishma bog'lanmasa ham buyurtma to'xtamasin
+        log.exception("Admin xabarini mijozga bog‘lab bo‘lmadi")
+
+
+async def send_message(chat_id: int | str, text: str, reply_markup: dict | None = None, *, lang: str | None = None) -> tuple[int, int] | None:
+    """Xabar mijoz tilida (lang berilmasa — o‘zi tanlagan) va premium emojilar bilan ketadi. (chat, xabar) ID sini qaytaradi."""
     if not settings.telegram_bot_token or not chat_id:
-        return
+        return None
     url = f"https://api.telegram.org/bot{settings.telegram_bot_token}/sendMessage"
-    body = {"chat_id": chat_id, "text": text, "parse_mode": "HTML", "disable_web_page_preview": True}
-    if reply_markup:
-        body["reply_markup"] = reply_markup
+    try:
+        lang = lang or await bot_text.lang_of(chat_id)
+        ids = await bot_text.emoji_ids() if bot_text.premium_ok() else {}
+    except Exception:  # noqa: BLE001 — sozlamani o‘qib bo‘lmasa ham xabar ketsin
+        log.exception("Bot tili / emojilarini o‘qib bo‘lmadi")
+        lang, ids = "uz", {}
+
+    def build(ids: dict) -> dict:
+        body = {
+            "chat_id": chat_id, "text": bot_text.decorate(bot_text.translate(text, lang), ids),
+            "parse_mode": "HTML", "disable_web_page_preview": True,
+        }
+        if reply_markup:
+            body["reply_markup"] = bot_text.dress(reply_markup, lang, ids)
+        return body
+
+    plain, rich = build({}), build(ids)
     try:
         async with httpx.AsyncClient(timeout=10) as client:
-            await client.post(url, json=body)
-    except httpx.HTTPError:
+            res = (await client.post(url, json=rich)).json()
+            if not res.get("ok") and res.get("error_code") == 400 and rich != plain:
+                reason = res.get("description", "")
+                res = (await client.post(url, json=plain)).json()
+                if res.get("ok"):
+                    bot_text.premium_failed(reason)
+        if res.get("ok"):
+            return res["result"]["chat"]["id"], res["result"]["message_id"]
+        log.warning("Telegram xabari %s ga ketmadi: %s", chat_id, res.get("description"))
+    except (httpx.HTTPError, ValueError):
         log.warning("Telegramga xabar yuborib bo‘lmadi", exc_info=True)
+    return None
 
 
-async def send_admins(text: str, reply_markup: dict | None = None) -> None:
-    """Har bir admin chatiga (TELEGRAM_ADMIN_CHAT_ID va ADMIN_TELEGRAM_IDS)."""
-    for chat_id in settings.admin_chat_ids:
-        await send_message(chat_id, text, reply_markup)
+async def send_admins(text: str, reply_markup: dict | None = None, *, about: int | None = None) -> None:
+    """Har bir admin chatiga (TELEGRAM_ADMIN_CHAT_ID va ADMIN_TELEGRAM_IDS), doim o‘zbekcha.
+    about — mijozning Telegram ID si: admin shu xabarga Reply qilsa, javob mijozga boradi."""
+    sent = [await send_message(chat_id, text, reply_markup, lang="uz") for chat_id in settings.admin_chat_ids]
+    await _save_relay([s for s in sent if s], about)
 
 
 def _delivery_block(order: Order) -> str:
@@ -129,6 +179,7 @@ async def notify_order_created(order: Order, user: User, delivery_time: str, *, 
             )
         await send_message(user.telegram_id, text)
     paid = "\n💳 Hisobdan to‘landi" if order.paid_from_balance else ""
+    manual = not done and not order.supplier_ref and order.customer_input is None
     state = (
         "\n✅ Avtomatik yetkazildi" if done
         else "\n⚙️ Raqam berildi, kirish kodi avtomatik kutilmoqda" if order.supplier_ref and order.supplier_ref.startswith("mn:")
@@ -137,6 +188,10 @@ async def notify_order_created(order: Order, user: User, delivery_time: str, *, 
     )
     await send_admins(
         f"🆕 Yangi buyurtma\n\n{summary}{paid}{state}\nMijoz: {user_contact(user)}"
+        + ("\n\n↩️ Mijozga yozish: shu xabarga Reply qiling" if user.telegram_id else ""),
+        # Avtomatik bajariladigan buyurtmada holat tugmalari chiqmaydi — bexosdan ikki marta pul qaytmasin
+        order_keyboard(order) if manual else None,
+        about=user.telegram_id,
     )
 
 

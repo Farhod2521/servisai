@@ -41,6 +41,8 @@ class User(TimestampMixin, Base):
     google_id: Mapped[str | None] = mapped_column(String(64), unique=True, index=True)
     telegram_id: Mapped[int | None] = mapped_column(BigInteger, unique=True, index=True)
     telegram_username: Mapped[str | None] = mapped_column(String(64))
+    # Botdagi til: uz | ru; NULL — hali tanlanmagan
+    bot_lang: Mapped[str | None] = mapped_column(String(2))
 
     # Hisobdagi mablag‘ (so‘mda)
     balance: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
@@ -359,6 +361,17 @@ class ShowroomLogo(Base):
     # NULL — avtomatik (bo‘limdagi birinchi 10 ta), true — doim aylanadi, false — ko‘rsatilmaydi
     shown: Mapped[bool | None] = mapped_column(Boolean)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
+class BotRelay(Base):
+    """Admin chatidagi xabar qaysi mijozga tegishli: admin unga Reply qilsa, javob shu mijozga boradi."""
+
+    __tablename__ = "bot_relay"
+
+    chat_id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=False)
+    message_id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=False)
+    telegram_id: Mapped[int] = mapped_column(BigInteger)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
 class AppSetting(Base):

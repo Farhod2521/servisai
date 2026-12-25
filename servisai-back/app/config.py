@@ -27,6 +27,8 @@ class Settings(BaseSettings):
     # Mahsulot e'lonlari yuboriladigan guruh/kanal(lar): "@servisaichat" yoki "-100…, @kanal".
     # Admin paneldan o'zgartirilsa, o'sha qiymat ishlatiladi
     telegram_post_chats: str = ""
+    # Bot menyusidagi «Kanalimiz» tugmasi (bo'sh bo'lsa — chiqmaydi)
+    telegram_channel_url: str = "https://t.me/servisai24"
 
     # Hisobni to‘ldirish: mijoz shu kartaga pul o‘tkazib, chek yuboradi
     payment_card_number: str = ""

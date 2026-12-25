@@ -1,32 +1,38 @@
-"""Bosh menyu, saytga kirishni tasdiqlash, kabinet, buyurtmalar, do'st taklif qilish, yordam."""
+"""Bosh menyu, saytga kirishni tasdiqlash, kabinet, buyurtmalar, do'st taklif qilish."""
 
 from datetime import datetime, timezone
+from pathlib import Path
 from urllib.parse import quote
 
 from aiogram import F, Router
+from aiogram.exceptions import TelegramAPIError
 from aiogram.filters import Command, CommandObject, CommandStart
 from aiogram.fsm.context import FSMContext
-from aiogram.types import CallbackQuery, KeyboardButton, Message, ReplyKeyboardMarkup, ReplyKeyboardRemove
+from aiogram.types import CallbackQuery, FSInputFile, KeyboardButton, Message, ReplyKeyboardMarkup
 from aiogram.types import User as TgUser
 from sqlalchemy import func, select
 from sqlalchemy.orm import selectinload
 
 from ..accounts import AccountConflict, upsert_telegram_user
-from .. import integrations
+from .. import bot_text
+from ..config import settings
 from ..database import SessionLocal
 from ..models import Order, OrderStatus, TelegramLoginSession, TelegramLoginStatus, User
 from ..notify import duration_label
 from ..referrals import bot_link, ensure_code, friends_count, grant_rewards, notify_grants, notify_referral
+from .states import Buy
+from .support import REPLY_KB, ask_language
 from .ui import BRAND, LINE, STATUS, b, esc, get_user, is_admin, kb, nav, pager, show, site_url, som
 
 router = Router(name="common")
 
 CONTACT_KEYBOARD = ReplyKeyboardMarkup(
-    keyboard=[[KeyboardButton(text="📱 Telefon raqamni yuborish", request_contact=True)]],
+    keyboard=[[KeyboardButton(text="📞 Raqamni yuborish", request_contact=True)]],
     resize_keyboard=True,
     one_time_keyboard=True,
 )
 PAGE = 8
+LOGO = Path(__file__).resolve().parent.parent / "static" / "bot_logo.png"
 
 
 # ───────────── Bosh menyu ─────────────
@@ -34,13 +40,20 @@ PAGE = 8
 
 def home_markup(tg_id: int):
     site = site_url("/")
+    links = ([b("📢 Kanalimiz", url=settings.telegram_channel_url)] if settings.telegram_channel_url else []) + (
+        [b("🌐 Saytimiz", url=site)] if site else []
+    )
+    market = site_url("/mahsulotlar?bolim=fragment")
     rows = [
         [b("🛍 AI va obunalar", "shop", style="primary")],
         [b("⭐️ Stars va Premium", "stars", style="primary"), b("📱 Telegram raqamlar", "num", style="primary")],
+        [b("💎 Fragment: username, +888, sovg'alar", url=market)] if market else [],
         [b("💳 Hisobni to'ldirish", "topup", style="success"), b("👤 Kabinet", "me")],
         [b("📦 Buyurtmalarim", "orders:0"), b("🎁 Do'st taklif qilish", "ref")],
-        *([[b("💎 Fragment: username, +888, sovg'alar", url=market)]] if (market := site_url("/mahsulotlar?bolim=fragment")) else []),
-        [b("🆘 Yordam", "help")] + ([b("🌐 Sayt", url=site)] if site else []),
+        [b("💰 Narxlar ro'yxati", "prices"), b("💳 To'lov usullari", "pay_info")],
+        [b("❓ Savol-javob", "faq"), b("👨‍💻 Adminga yozish", "ask")],
+        links,
+        [b("🗣 Til / Язык", "langs")],
     ]
     if is_admin(tg_id):
         rows.append([b("👑 Admin panel", "adm", style="danger")])
@@ -49,10 +62,10 @@ def home_markup(tg_id: int):
 
 def home_text(user: User, first_name: str) -> str:
     return (
+        f"👋 Assalomu alaykum, <b>{esc(first_name)}</b>!\n\n"
         f"✨ <b>{BRAND}</b> — raqamli servislar do'koni\n{LINE}\n"
         "🤖 AI obunalar · ⭐️ Telegram Stars va Premium · 📱 Telegram raqamlar\n"
         "⚡ Avtomatik yetkazib berish — 24/7\n\n"
-        f"👤 <b>{esc(first_name)}</b>\n"
         f"💰 Balans: <b>{som(user.balance)}</b>\n"
         "🌐 Hisobingiz saytda ham bir xil\n"
         f"{LINE}\n👇 Bo'limni tanlang:"
@@ -64,6 +77,33 @@ async def send_home(target: Message | CallbackQuery, tg: TgUser, ref_code: str |
         user = await get_user(session, tg, ref_code)
         text = home_text(user, tg.first_name)
     await show(target, text, home_markup(tg.id))
+
+
+_logo_id: str | None = None
+
+
+async def send_logo(message: Message) -> None:
+    """/start: logotip va pastki klaviatura (Katalog, Menyu, Adminga yozish)."""
+    global _logo_id
+    caption = f"✨ <b>{BRAND} | AI obunalar</b>"
+    try:
+        sent = await message.answer_photo(_logo_id or FSInputFile(LOGO), caption=caption, reply_markup=REPLY_KB)
+        _logo_id = sent.photo[-1].file_id if sent.photo else None
+    except (TelegramAPIError, OSError):  # rasm ketmasa ham bot ishlayveradi
+        _logo_id = None
+        await message.answer(caption, reply_markup=REPLY_KB)
+
+
+async def pick_language(tg: TgUser, ref_code: str | None = None, *, guess: bool = False) -> bool:
+    """Til tanlangan bo'lsa True. guess — havola bilan kelganda so'ralmaydi, Telegram tiliga qarab qo'yiladi."""
+    async with SessionLocal() as session:
+        user = await get_user(session, tg, ref_code)
+        if user.bot_lang is None and guess:
+            user.bot_lang = "ru" if (tg.language_code or "").startswith("ru") else "uz"
+            await session.commit()
+            bot_text.remember_lang(tg.id, user.bot_lang)
+            bot_text.current_lang.set(user.bot_lang)
+        return user.bot_lang is not None
 
 
 async def confirm_login(message: Message, token: str) -> None:
@@ -93,6 +133,7 @@ async def confirm_login(message: Message, token: str) -> None:
         await session.commit()
         has_phone = bool(user.phone)
     await notify_referral(user)
+    await pick_language(tg, guess=True)
 
     text = (
         f"✅ <b>{esc(tg.first_name)}</b>, Telegram profilingiz ulandi!"
@@ -135,17 +176,25 @@ async def start_args(message: Message, command: CommandObject, state: FSMContext
     await state.clear()
     args = command.args or ""
     if args.lower().startswith("ref_"):
-        await send_home(message, message.from_user, ref_code=args)
+        await welcome(message, ref_code=args)
     elif args.startswith("p_"):
+        await pick_language(message.from_user, guess=True)
         await open_product(message, args[2:])
     else:
         await confirm_login(message, args)
 
 
+async def welcome(message: Message, ref_code: str | None = None) -> None:
+    if not await pick_language(message.from_user, ref_code):
+        return await ask_language(message)
+    await send_logo(message)
+    await send_home(message, message.from_user)
+
+
 @router.message(CommandStart())
 async def start(message: Message, state: FSMContext):
     await state.clear()
-    await send_home(message, message.from_user)
+    await welcome(message)
 
 
 @router.message(Command("menu"))
@@ -205,7 +254,7 @@ async def phone(call: CallbackQuery):
 
 
 @router.message(F.contact)
-async def save_contact(message: Message):
+async def save_contact(message: Message, state: FSMContext):
     if message.contact.user_id != message.from_user.id:
         return await message.answer("Iltimos, o'zingizning raqamingizni yuboring.")
     async with SessionLocal() as session:
@@ -213,7 +262,11 @@ async def save_contact(message: Message):
         p = message.contact.phone_number
         user.phone = p if p.startswith("+") else f"+{p}"
         await session.commit()
-    await message.answer("📱 Raqamingiz saqlandi. Rahmat!", reply_markup=ReplyKeyboardRemove())
+    await message.answer("📱 Raqamingiz saqlandi. Rahmat!", reply_markup=REPLY_KB)
+    if await state.get_state() == Buy.phone.state:
+        from .shop import resume_order
+
+        return await resume_order(message, state)
     await send_home(message, message.from_user)
 
 
@@ -337,25 +390,6 @@ async def claim(call: CallbackQuery):
     await call.answer("🎉 Sovg'a berildi!")
     await notify_grants(user, grants)
     await referral_view(call, call.from_user)
-
-
-# ───────────── Yordam ─────────────
-
-
-@router.callback_query(F.data.in_({"help", "m:how"}))
-async def help_(call: CallbackQuery):
-    text = (
-        f"🆘 <b>Yordam</b>\n{LINE}\n"
-        "<b>Qanday xarid qilaman?</b>\n"
-        "1️⃣ 💳 Hisobni to'ldiring (kartaga o'tkazib, chek yuborasiz)\n"
-        "2️⃣ 🛍 Kerakli mahsulotni tanlang\n"
-        "3️⃣ ✅ «Sotib olish» — mahsulot avtomatik yetkaziladi\n\n"
-        "⭐️ <b>Stars / Premium</b>: @username yozasiz — bir necha soniyada o'sha akkauntga tushadi.\n"
-        "📱 <b>Telegram raqam</b>: raqamni Telegramga kiriting — kirish kodi botga avtomatik keladi.\n\n"
-        "🌐 Bot va servisai.uz saytida hisobingiz <b>bitta</b>: balans va buyurtmalar ikkalasida ham ko'rinadi.\n"
-        "❗️ Mahsulot berilmasa, pul hisobingizga avtomatik qaytadi."
-    )
-    await show(call, text, kb([b("💬 Operator bilan bog'lanish", url=integrations.support_url(), style="primary")], nav()))
 
 
 __all__ = ["router", "order_text", "send_home", "duration_label"]

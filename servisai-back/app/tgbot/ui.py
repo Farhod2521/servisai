@@ -8,6 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..accounts import upsert_telegram_user
+from ..bot_text import DEFAULT_ICON, ICONS
 from ..config import settings
 from ..models import OrderStatus, User
 from ..notify import format_price
@@ -24,21 +25,8 @@ STATUS = {
     OrderStatus.cancelled: "↩️ Bekor qilindi",
 }
 
-# Brend ikonkalari (sayt brendlari bilan bir xil nomlar)
-ICONS = {
-    "ChatGPT": "🤖", "Codex": "👨‍💻", "Claude": "🧠", "Gemini": "✨", "Grok": "⚡", "Perplexity": "🔎", "DeepSeek": "🐋",
-    "Qwen": "🌀", "Cursor": "🖱", "n8n": "🔗", "Copilot": "🛩", "GitHub Copilot": "🛩", "Lovable": "💜", "Replit": "🧑‍💻",
-    "Kling": "🎥", "Higgsfield": "🎬", "Runway": "🎞", "Seedance": "🌱", "Google VEO": "📽", "OpenArt": "🖼",
-    "Freepik": "🖼", "Midjourney": "🖼", "Leonardo AI": "🖼", "ElevenLabs": "🎙", "Suno": "🎵", "MiniMax": "🎧",
-    "CapCut": "✂️", "Canva": "🎨", "Adobe": "🅰️", "Figma": "🎯", "Gamma": "📑", "Notion": "📝",
-    "Microsoft 365": "📊", "Windows": "🪟", "Zoom": "📹", "Duolingo": "🦉", "Kaspersky": "🛡", "Netflix": "🎬",
-    "Autodesk": "📐", "Spotify": "🎧", "YouTube": "▶️", "VPN": "🛡", "JetBrains": "🧩", "Picsart": "🪄",
-    "Telegram Stars": "⭐️", "Telegram Premium": "💎",
-}
-
-
 def icon(brand: str | None) -> str:
-    return ICONS.get(brand or "", "✨")
+    return ICONS.get(brand or "", DEFAULT_ICON)
 
 
 def b(text: str, cb: str | None = None, *, style: str | None = None, url: str | None = None, copy: str | None = None):

@@ -8,7 +8,8 @@ import re
 
 from aiogram import F, Router
 from aiogram.fsm.context import FSMContext
-from aiogram.types import CallbackQuery, Message
+from aiogram.types import CallbackQuery, KeyboardButton, Message, ReplyKeyboardMarkup
+from aiogram.types import User as TgUser
 from sqlalchemy import func, select
 from sqlalchemy.orm import selectinload
 
@@ -21,6 +22,7 @@ from ..supplier import fragment, moonum
 from ..supplier.fulfill import fulfill
 from .common import order_text
 from .states import Admin, Buy
+from .support import REPLY_KB, label_filter
 from .ui import LINE, b, cancel_kb, esc, get_user, grid, icon, is_admin, kb, nav, pager, short, show, som
 
 router = Router(name="shop")
@@ -29,6 +31,13 @@ PAGE = 8
 NUM_PAGE = 14
 POPULAR = ["UZ", "US", "RU", "KZ", "GB", "DE", "TR", "IN", "ID", "CA"]
 _busy: set[int] = set()
+_no_phone: set[int] = set()  # telefonini aytishni istamaganlardan qayta so'ralmaydi
+SKIP_PHONE = "➡️ O'tkazib yuborish"
+PHONE_KB = ReplyKeyboardMarkup(
+    keyboard=[[KeyboardButton(text="📞 Raqamni yuborish", request_contact=True)], [KeyboardButton(text=SKIP_PHONE)]],
+    resize_keyboard=True,
+    one_time_keyboard=True,
+)
 
 
 async def _closed(call: CallbackQuery, source: str) -> bool:
@@ -311,6 +320,7 @@ async def buy(call: CallbackQuery, state: FSMContext):
             rows.append([b(f"🙋 O'zimga — @{call.from_user.username}", f"self:{pid}", style="success")])
         rows.append([b("✖️ Bekor qilish", f"pr:{pid}", style="danger")])
         return await show(call, PROMPTS[p.needs_input], kb(*rows))
+    await state.clear()
     await state.update_data(pid=pid, value=None)
     text, markup = await confirm_view(call.from_user, p)
     await show(call, text, markup)
@@ -398,19 +408,78 @@ async def pay(call: CallbackQuery, state: FSMContext):
         return await call.answer("😔 Bu mahsulot tugagan", show_alert=True)
     if p.needs_input and not value:
         return await buy(call, state)
+    async with SessionLocal() as session:
+        has_phone = bool((await get_user(session, call.from_user)).phone)
+    if not has_phone and tg_id not in _no_phone:
+        await state.set_state(Buy.phone)
+        await state.update_data(pid=pid, value=value)
+        await call.answer()
+        try:
+            await call.message.edit_reply_markup(reply_markup=None)
+        except Exception:  # noqa: BLE001 — juda eski xabarni tahrirlab bo'lmaydi
+            pass
+        return await ask_phone(call.message)
     await state.clear()
+    await call.answer()
+    # Juda eski xabar (InaccessibleMessage) tahrirlanmaydi — natija yangi xabarda chiqadi
+    status = call.message if isinstance(call.message, Message) else await call.message.answer("⏳ <b>Buyurtma bajarilmoqda…</b>")
+    await checkout(status, call.from_user, pid, value)
+
+
+async def ask_phone(message: Message) -> None:
+    await message.answer(
+        "📞 Siz bilan bog'lanishimiz uchun telefon raqamingizni yuboring.\n\n"
+        "Pastdagi «Raqamni yuborish» tugmasini bosing yoki o'tkazib yuboring.",
+        reply_markup=PHONE_KB,
+    )
+
+
+@router.message(Buy.phone, label_filter(SKIP_PHONE))
+async def skip_phone(message: Message, state: FSMContext):
+    _no_phone.add(message.from_user.id)
+    await message.answer("👌 Mayli, davom etamiz.", reply_markup=REPLY_KB)
+    await resume_order(message, state)
+
+
+@router.message(Buy.phone, F.text)
+async def phone_again(message: Message):
+    await ask_phone(message)
+
+
+async def resume_order(message: Message, state: FSMContext) -> None:
+    """Telefon yuborildi yoki o'tkazib yuborildi — tasdiqlangan buyurtma davom etadi."""
+    data = await state.get_data()
+    await state.clear()
+    if not data.get("pid"):
+        return
+    status = await message.answer("⏳ <b>Buyurtma bajarilmoqda…</b>")
+    await checkout(status, message.from_user, data["pid"], data.get("value"))
+
+
+async def checkout(status: Message, tg: TgUser, pid: str, value: str | None) -> None:
+    """Hisobdan yechib, buyurtma beradi. status — botning xabari, natija shuning o'rniga yoziladi."""
+    tg_id = tg.id
+    if tg_id in _busy:
+        await status.edit_text("⏳ Oldingi buyurtma bajarilmoqda…", reply_markup=kb(nav()))
+        return
     _busy.add(tg_id)
     try:
-        await show(call, f"⏳ <b>Buyurtma bajarilmoqda…</b>\n\n{icon(p.brand)} {esc(p.name)}\n\nBir necha soniya kuting.")
         async with SessionLocal() as session:
-            user = await get_user(session, call.from_user)
+            p = await session.get(Product, pid)
+        if p is None or not p.is_active:
+            await status.edit_text("😔 Bu mahsulot tugagan.", reply_markup=kb(nav()))
+            return
+        await status.edit_text(f"⏳ <b>Buyurtma bajarilmoqda…</b>\n\n{icon(p.brand)} {esc(p.name)}\n\nBir necha soniya kuting.")
+        async with SessionLocal() as session:
+            user = await get_user(session, tg)
             product = await session.get(Product, pid)
             delivery_time, source = product.delivery_time, product.source
             try:
                 order = await place_order(session, user, product, customer_input=value)
             except ShopError as e:
                 rows = [[b("💳 Hisobni to'ldirish", "topup", style="success")]] if e.need_topup else []
-                return await call.message.edit_text(f"⚠️ {esc(e.message)}", reply_markup=kb(*rows, nav(f"pr:{pid}")))
+                await status.edit_text(f"⚠️ {esc(e.message)}", reply_markup=kb(*rows, nav(f"pr:{pid}")))
+                return
             await session.commit()
             order = await _load(session, order.id)
             if source == "canboso":
@@ -437,7 +506,7 @@ async def pay(call: CallbackQuery, state: FSMContext):
         head = "⏳ <b>Raqam olinmoqda…</b> Bir necha soniyada shu yerga keladi.\n\n"
     else:
         head = "✅ <b>Buyurtma qabul qilindi!</b>\n\n"
-    await call.message.edit_text(
+    await status.edit_text(
         head + order_text(order) + f"\n\n💰 Balans: {som(user.balance)}", reply_markup=kb(*rows), disable_web_page_preview=True
     )
 

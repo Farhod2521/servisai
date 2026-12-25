@@ -13,14 +13,14 @@ from pathlib import Path
 from aiogram import F, Router
 from aiogram.filters import Command
 from aiogram.fsm.context import FSMContext
-from aiogram.types import CallbackQuery, FSInputFile, Message, TelegramObject
+from aiogram.types import CallbackQuery, FSInputFile, InlineKeyboardMarkup, Message, TelegramObject
 from sqlalchemy import case, func, select
 from sqlalchemy.orm import selectinload
 
-from .. import app_settings
+from .. import app_settings, bot_text
 from ..database import SessionLocal
 from ..models import Order, OrderEvent, OrderStatus, Product, TopUp, TopUpStatus, TransactionType, User
-from ..notify import notify_order_status, notify_topup_result
+from ..notify import notify_order_status, notify_topup_result, order_keyboard, user_contact
 from ..stock import give_back, was_auto_delivered
 from ..supplier import client as canboso
 from ..supplier import fragment, moonum
@@ -92,6 +92,7 @@ def panel_kb():
         [b("⏳ To'lovlar", "a_tops"), b("🧾 Buyurtmalar", "a_ord:0")],
         [b("💳 To'lov kartasi", "a_set:card"), b("💸 Balans berish", "a_set:give")],
         [b("📣 Xabar yuborish", "a_bc", style="success"), b("🔄 Katalogni yangilash", "a_refresh")],
+        [b("✨ Premium emojilar", "em_list")],
         nav(),
     )
 
@@ -137,8 +138,9 @@ async def panel(call: CallbackQuery, state: FSMContext):
 # ───────────── Statistika va API ─────────────
 
 
+@router.message(Command("statistika"))
 @router.callback_query(F.data == "a_stats")
-async def stats(call: CallbackQuery):
+async def stats(call: CallbackQuery | Message):
     now = datetime.now(timezone.utc)
 
     async def period(since):
@@ -207,8 +209,9 @@ async def api_balances(call: CallbackQuery):
     await show(call, text, kb([b("🔄 Yangilash", "a_api")], nav("adm")))
 
 
+@router.message(Command("yangila"))
 @router.callback_query(F.data == "a_refresh")
-async def refresh(call: CallbackQuery):
+async def refresh(call: CallbackQuery | Message):
     await call.answer("🔄 Yangilanmoqda…")
     lines = await resync()
     await show(call, "🔄 <b>Katalog yangilandi</b>\n" + LINE + "\n" + ("\n".join(lines) or "Hech bir bo'lim yoqilmagan"), kb(nav("adm")))
@@ -519,6 +522,45 @@ async def orders(call: CallbackQuery):
     icons = {OrderStatus.paid: "⏳", OrderStatus.processing: "⚙️", OrderStatus.completed: "✅", OrderStatus.cancelled: "↩️", OrderStatus.pending: "🕐"}
     buttons = [[b(f"{icons[o.status]} {o.number} · {o.product_name[:20]} · {o.price // 1000}k", f"ord:{o.id}")] for o in rows]
     await show(call, f"🧾 <b>Buyurtmalar</b> — {total} ta\n{LINE}\n⏳/⚙️ — bajarilmagan (yuqorida)", kb(*buttons, pager("a_ord", page, pages), nav("adm")))
+
+
+@router.message(Command("buyurtmalar"))
+async def last_orders(message: Message):
+    """Oxirgi 10 ta buyurtma: holat tugmalari bilan, Reply qilinsa javob mijozga boradi."""
+    async with SessionLocal() as session:
+        rows = (await session.scalars(
+            select(Order).options(selectinload(Order.events), selectinload(Order.user)).order_by(Order.id.desc()).limit(10)
+        )).all()
+    if not rows:
+        return await message.answer("🧾 Hali buyurtma yo'q.")
+    for o in reversed(rows):
+        text, markup_ = admin_view(o, o.user)
+        sent = await message.answer(text, reply_markup=markup_, disable_web_page_preview=True)
+        await bot_text.remember_relay([(sent.chat.id, sent.message_id)], o.user.telegram_id)
+
+
+def admin_view(o: Order, user: User):
+    text = order_text(o, admin=True) + f"\n👤 {user_contact(user)}"
+    if user.telegram_id:
+        text += "\n\n↩️ Mijozga yozish: shu xabarga Reply qiling"
+    markup_ = order_keyboard(o)
+    return text, InlineKeyboardMarkup.model_validate(markup_) if markup_ else None
+
+
+@router.callback_query(F.data.startswith("a_acc:"))
+async def accept(call: CallbackQuery):
+    order_id = int(call.data.split(":")[1])
+    async with SessionLocal() as session:
+        current = await session.scalar(select(Order.status).where(Order.id == order_id))
+    if current == OrderStatus.processing:
+        return await call.answer("Allaqachon qabul qilingan")
+    res = await _set_status(order_id, OrderStatus.processing, "Admin buyurtmani qabul qildi")
+    if res is None:
+        return await call.answer("Bu buyurtmani o'zgartirib bo'lmaydi", show_alert=True)
+    o, user = res
+    await call.answer("✅ Qabul qilindi")
+    await notify_order_status(o, user, o.events[-1].note)
+    await show(call, *admin_view(o, user))
 
 
 async def _set_status(order_id: int, status: OrderStatus, note: str) -> tuple[Order, User] | None:

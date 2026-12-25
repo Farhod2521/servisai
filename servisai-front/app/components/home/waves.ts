@@ -1,45 +1,194 @@
-// Bosh sahifa vitrinasi orqasidagi harakatlanuvchi fon: ipak to‘lqin lentalari va yorqin gumbaz.
-// Oddiy 2D canvas — har kadrda bir necha yuz chiziq, kuchsiz qurilmalarda ham yengil.
+import { heroMetrics } from "./metrics";
 
+// Vitrina orqasidagi fon: yorqin gumbaz va nuqtali to‘r-lentalar (chetlari neon chiziq).
+// Oddiy 2D canvas, soniyasiga 30 kadr — kuchsiz qurilmalarda ham yengil.
+
+type P = [number, number];
 type Ribbon = {
-  /** Lentaning markaziy chizig‘i: x (0..1) → y (0..1) */
-  y: (x: number, t: number) => number;
-  colors: string[];
+  /** Lentaning ikki cheti: bir xil sondagi tayanch nuqtalar */
+  a: P[];
+  b: P[];
+  /** Nuqtalar nimaga nisbatan: podium markazi yoki ekranning o‘ng/chap pastki burchagi */
+  from: "center" | "right" | "left";
+  colors: [number, string][];
   lines: number;
-  spread: number;
-  alpha: number;
+  dots: number;
+  edgeB: number;
+  sway: number;
 };
 
 const RIBBONS: Ribbon[] = [
-  // Pastdan chapdan o‘ngga ko‘tariluvchi ko‘k lenta
+  // Gumbazning chap tomonidagi “barg”
   {
-    y: (x, t) => 0.86 - 0.22 * x + 0.06 * Math.sin(x * 5 + t * 0.6),
-    colors: ["rgba(59,130,246,0)", "rgba(59,130,246,.9)", "rgba(99,102,241,.8)", "rgba(34,211,238,0)"],
+    from: "center",
+    a: [[-2.5, -5.1], [-3.7, -4.6], [-4.2, -3.75], [-3.65, -3.05], [-2.6, -2.72], [-1.5, -2.15]],
+    b: [[-2.5, -5.1], [-2.35, -4.8], [-2.1, -4.3], [-1.8, -3.7], [-1.5, -3.0], [-1.2, -2.15]],
+    colors: [[0.06, "59,130,246,0"], [0.3, "37,99,235,.6"], [0.5, "56,150,255,1"], [0.8, "139,92,246,1"], [1, "168,85,247,.5"]],
     lines: 26,
-    spread: 0.0042,
-    alpha: 0.32,
+    dots: 0.5,
+    edgeB: 0,
+    sway: 0.09,
   },
-  // O‘ng pastdagi feruza-binafsha lenta
+  // Pastda chapdan podium ostiga tushuvchi ko‘k-binafsha lenta
   {
-    y: (x, t) => 0.98 - 0.42 * Math.max(0, x - 0.45) + 0.05 * Math.sin(x * 7 - t * 0.5),
-    colors: ["rgba(124,58,237,0)", "rgba(139,92,246,.8)", "rgba(34,211,238,.95)", "rgba(34,211,238,.4)"],
+    from: "center",
+    a: [[-8.2, 1.9], [-6.9, 1.2], [-5.7, 1.12], [-4.6, 1.65], [-3.6, 2.5], [-2.2, 2.95]],
+    b: [[-7.4, 3.0], [-6.2, 2.65], [-5.2, 2.3], [-4.4, 2.35], [-3.4, 2.75], [-2.2, 2.98]],
+    colors: [[0.13, "59,130,246,0"], [0.4, "79,110,255,.75"], [0.62, "124,92,246,1"], [0.85, "59,130,246,.8"], [1, "59,130,246,0"]],
+    lines: 24,
+    dots: 0.6,
+    edgeB: 0.45,
+    sway: 0.14,
+  },
+  // O‘ng pastdagi feruza lenta
+  {
+    from: "right",
+    a: [[-5.4, -0.85], [-4.1, -1.25], [-2.9, -1.42], [-1.9, -1.75], [-0.9, -2.7], [0.4, -3.15]],
+    b: [[-5.4, -0.8], [-4.1, -1.2], [-2.9, -1.36], [-1.9, -1.1], [-0.9, -0.45], [0.4, 0.15]],
+    colors: [[0, "34,211,238,0"], [0.3, "45,170,230,.6"], [0.55, "34,225,238,1"], [1, "20,184,200,.75"]],
     lines: 30,
-    spread: 0.0038,
-    alpha: 0.36,
+    dots: 0.62,
+    edgeB: 0.9,
+    sway: 0.12,
   },
-  // Yuqoridan o‘tuvchi xira binafsha lenta
+  // Chap chetdagi xira feruza chiziq
   {
-    y: (x, t) => 0.18 + 0.1 * Math.sin(x * 3.2 + t * 0.35) + 0.05 * x,
-    colors: ["rgba(168,85,247,0)", "rgba(168,85,247,.55)", "rgba(59,130,246,.45)", "rgba(59,130,246,0)"],
-    lines: 18,
-    spread: 0.005,
-    alpha: 0.16,
+    from: "left",
+    a: [[-0.4, -4.6], [0.2, -3.9], [0.7, -3.3], [1.3, -2.9]],
+    b: [[-0.4, -2.6], [0, -2.7], [0.5, -2.8], [1.3, -2.9]],
+    colors: [[0, "34,211,238,.45"], [0.6, "34,180,238,.3"], [1, "34,211,238,0"]],
+    lines: 14,
+    dots: 0.35,
+    edgeB: 0,
+    sway: 0.08,
   },
 ];
 
-export function startWaves(canvas: HTMLCanvasElement, opts: { still: boolean; domeX: () => number }) {
+/** Nuqtalar orqali silliq egri chiziq (Catmull–Rom → Bezier) */
+function curve(g: CanvasRenderingContext2D, p: P[], move = true) {
+  if (move) g.moveTo(p[0][0], p[0][1]);
+  else g.lineTo(p[0][0], p[0][1]);
+  for (let i = 0; i < p.length - 1; i++) {
+    const p0 = p[Math.max(0, i - 1)], p1 = p[i], p2 = p[i + 1], p3 = p[Math.min(p.length - 1, i + 2)];
+    g.bezierCurveTo(
+      p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6,
+      p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6,
+      p2[0], p2[1],
+    );
+  }
+}
+
+/** Neon chiziq: bir necha qalin-shaffof qatlam + ingichka yorqin o‘zak */
+const GLOW: [number, number][] = [[26, 0.035], [15, 0.06], [8, 0.13], [4, 0.28], [1.6, 1]];
+
+export function startWaves(canvas: HTMLCanvasElement, opts: { still: boolean }) {
   const g = canvas.getContext("2d")!;
-  let W = 1, H = 1, raf = 0, t = 0, last = performance.now();
+  let W = 1, H = 1, raf = 0, t = 0, last = 0;
+
+  const draw = () => {
+    const { cx, sy, u, wide } = heroMetrics(W, H);
+    g.clearRect(0, 0, W, H);
+    g.globalCompositeOperation = "lighter";
+    g.lineCap = "round";
+
+    const spot = (x: number, y: number, r: number, c: string, o: number) => {
+      const s = g.createRadialGradient(x, y, 0, x, y, r);
+      s.addColorStop(0, `rgba(${c},${o})`);
+      s.addColorStop(0.45, `rgba(${c},${o * 0.38})`);
+      s.addColorStop(1, `rgba(${c},0)`);
+      g.fillStyle = s;
+      g.fillRect(x - r, y - r, r * 2, r * 2);
+    };
+    // Yorug‘lik faqat vitrina atrofida, qolgan fon qorong‘i
+    spot(cx - 0.6 * u, sy - 1.6 * u, 4.6 * u, "70,50,225", 0.28);
+    spot(cx + 1.4 * u, sy - 0.6 * u, 4.2 * u, "20,90,235", 0.22);
+    spot(cx, sy + 0.7 * u, 4.4 * u, "50,60,210", 0.3);
+    spot(0, H, 4.5 * u, "70,40,190", 0.28);
+
+    // Gumbaz
+    const r = 3.42 * u, cy = sy - 1.15 * u;
+    const body = g.createRadialGradient(cx, cy, r * 0.62, cx, cy, r);
+    body.addColorStop(0, "rgba(30,64,220,0)");
+    body.addColorStop(1, "rgba(50,90,255,.15)");
+    g.fillStyle = body;
+    g.beginPath();
+    g.arc(cx, cy, r, Math.PI, 0);
+    g.fill();
+    const edge = g.createLinearGradient(cx - r, cy + r * 0.2, cx + r * 0.95, cy - r * 0.35);
+    edge.addColorStop(0, "rgba(168,85,247,0)");
+    edge.addColorStop(0.16, "rgba(150,80,250,.75)");
+    edge.addColorStop(0.36, "rgba(90,120,255,1)");
+    edge.addColorStop(0.6, "rgba(70,180,255,1)");
+    edge.addColorStop(0.82, "rgba(60,120,255,.4)");
+    edge.addColorStop(1, "rgba(60,100,255,0)");
+    g.strokeStyle = edge;
+    const breath = 0.9 + 0.1 * Math.sin(t * 0.9);
+    for (const [w, o] of [[54, 0.03], [34, 0.045], ...GLOW] as [number, number][]) {
+      g.lineWidth = w * Math.max(0.6, u / 95);
+      g.globalAlpha = o * breath;
+      g.beginPath();
+      g.arc(cx, cy, r, Math.PI * 0.94, Math.PI * 2.02);
+      g.stroke();
+    }
+
+    RIBBONS.forEach((rb, ri) => {
+      if (!wide && rb.from === "left") return;
+      const ox = rb.from === "center" ? cx : rb.from === "right" ? W : 0;
+      const oy = rb.from === "center" ? sy : rb.from === "right" ? H : H * 0.95;
+      const at = (p: P[], ph: number): P[] =>
+        p.map(([x, y], i) => [
+          ox + (x + rb.sway * 0.6 * Math.sin(t * 0.45 + i * 1.1 + ph + ri)) * u,
+          oy + (y + rb.sway * Math.sin(t * 0.6 + i * 0.9 + ph + ri * 2)) * u,
+        ]);
+      const A = at(rb.a, 0), B = at(rb.b, 0.5);
+      const xs = [...A, ...B].map((p) => p[0]);
+      const lg = g.createLinearGradient(Math.min(...xs), 0, Math.max(...xs), 0);
+      // “Barg” orqaga qaytadi, shuning uchun uning rangi balandlik bo‘yicha
+      const col = ri === 0 ? g.createLinearGradient(0, A[0][1], 0, A[A.length - 1][1]) : lg;
+      rb.colors.forEach(([s, c]) => col.addColorStop(s, `rgba(${c})`));
+
+      // Yengil to‘ldirish
+      g.globalAlpha = 0.13;
+      // “Barg”ning o‘ng tomoni gumbaz ichida asta yo‘qoladi
+      const soft = g.createLinearGradient(Math.min(...xs), 0, Math.max(...xs), 0);
+      soft.addColorStop(0, "rgba(56,130,255,1)");
+      soft.addColorStop(0.45, "rgba(90,90,250,.6)");
+      soft.addColorStop(0.75, "rgba(110,80,250,0)");
+      g.fillStyle = ri === 0 ? soft : col;
+      g.beginPath();
+      curve(g, A);
+      curve(g, [...B].reverse(), false);
+      g.closePath();
+      g.fill();
+
+      // Nuqtali to‘r: ikki chet orasidagi oraliq chiziqlar
+      g.strokeStyle = col;
+      g.lineWidth = 1.15;
+      for (let k = 1; k < rb.lines; k++) {
+        const f = (k / rb.lines) ** 1.25;
+        g.globalAlpha = rb.dots * (1 - f * (rb.edgeB ? 0.35 : 0.85));
+        g.setLineDash([0.6, 4.6]);
+        g.lineDashOffset = (k % 2) * 2.6 - t * 3;
+        g.beginPath();
+        curve(g, A.map((p, i) => [p[0] + (B[i][0] - p[0]) * f, p[1] + (B[i][1] - p[1]) * f]));
+        g.stroke();
+      }
+      g.setLineDash([]);
+
+      // Neon chetlar
+      for (const [line, k] of [[A, 1], [B, rb.edgeB]] as [P[], number][]) {
+        if (!k) continue;
+        for (const [w, o] of GLOW) {
+          g.lineWidth = w;
+          g.globalAlpha = o * k * 0.9;
+          g.beginPath();
+          curve(g, line);
+          g.stroke();
+        }
+      }
+    });
+    g.globalAlpha = 1;
+  };
 
   const fit = () => {
     const dpr = Math.min(devicePixelRatio || 1, 1.5);
@@ -48,76 +197,23 @@ export function startWaves(canvas: HTMLCanvasElement, opts: { still: boolean; do
     canvas.width = Math.max(1, Math.round(W * dpr));
     canvas.height = Math.max(1, Math.round(H * dpr));
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    draw();
   };
   const ro = new ResizeObserver(fit);
   ro.observe(canvas);
-  fit();
 
   let visible = true;
   const io = new IntersectionObserver((e) => (visible = e[0].isIntersecting));
   io.observe(canvas);
 
-  const draw = () => {
-    g.clearRect(0, 0, W, H);
-    g.globalCompositeOperation = "source-over";
-
-    // Gumbaz: vitrina ortidagi katta yorqin doira
-    const cx = opts.domeX() * W, cy = H * 0.66, r = Math.min(W * 0.36, H * 0.62);
-    const glow = g.createRadialGradient(cx, cy, r * 0.2, cx, cy, r * 1.15);
-    glow.addColorStop(0, "rgba(76,70,229,.30)");
-    glow.addColorStop(0.6, "rgba(37,56,180,.16)");
-    glow.addColorStop(1, "rgba(5,10,36,0)");
-    g.fillStyle = glow;
-    g.fillRect(0, 0, W, H);
-    g.save();
-    g.globalCompositeOperation = "lighter";
-    const edge = g.createLinearGradient(cx - r, cy - r, cx + r, cy);
-    edge.addColorStop(0, "rgba(56,189,248,.9)");
-    edge.addColorStop(0.5, "rgba(99,102,241,.85)");
-    edge.addColorStop(1, "rgba(168,85,247,.2)");
-    g.strokeStyle = edge;
-    g.lineWidth = 2;
-    g.shadowColor = "rgba(99,102,241,.9)";
-    g.shadowBlur = 40;
-    g.beginPath();
-    g.arc(cx, cy, r, Math.PI * 1.02, Math.PI * 1.98);
-    g.stroke();
-    g.shadowBlur = 0;
-
-    // Ipak lentalar: ko‘plab yupqa parallel to‘lqinlar
-    const step = Math.max(8, W / 90);
-    for (const rb of RIBBONS) {
-      const lg = g.createLinearGradient(0, 0, W, 0);
-      rb.colors.forEach((c, i) => lg.addColorStop(i / (rb.colors.length - 1), c));
-      g.strokeStyle = lg;
-      g.lineWidth = 1;
-      g.globalAlpha = rb.alpha;
-      for (let k = 0; k < rb.lines; k++) {
-        const off = (k - rb.lines / 2) * rb.spread;
-        g.beginPath();
-        for (let x = -step; x <= W + step; x += step) {
-          const u = x / W;
-          const y = (rb.y(u, t + k * 0.035) + off * (1 + 0.6 * Math.sin(u * 4 + t * 0.4 + k * 0.1))) * H;
-          if (x < 0) g.moveTo(x, y);
-          else g.lineTo(x, y);
-        }
-        g.stroke();
-      }
-    }
-    g.globalAlpha = 1;
-    g.restore();
-  };
-
   const loop = (now: number) => {
     raf = requestAnimationFrame(loop);
-    const dt = Math.min(0.05, (now - last) / 1000);
+    if (!visible || now - last < 32) return;
+    t += Math.min(0.06, (now - last) / 1000);
     last = now;
-    if (!visible) return;
-    if (!opts.still) t += dt;
     draw();
   };
-  if (opts.still) draw();
-  else raf = requestAnimationFrame(loop);
+  if (!opts.still) raf = requestAnimationFrame(loop);
 
   return () => {
     cancelAnimationFrame(raf);

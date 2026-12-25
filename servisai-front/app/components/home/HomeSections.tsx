@@ -16,7 +16,7 @@ export function PriceBoard() {
   const groups = useMemo(() => groupProducts(products ?? []), [products]);
 
   return (
-    <section id="narxlar" className="keep-light relative scroll-mt-20 bg-[#050a24] text-[#fff]">
+    <section id="narxlar" className="keep-light relative scroll-mt-20 bg-[#030716] text-[#fff]">
       <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
         <div className="absolute -left-40 top-20 size-[30rem] rounded-full bg-[#1d4ed8]/20 blur-3xl" />
         <div className="absolute -right-40 bottom-0 size-[28rem] rounded-full bg-[#7c3aed]/15 blur-3xl" />
@@ -87,7 +87,7 @@ export function FragmentStrip() {
     { tur: "gift", icon: "🎁", title: "Sovg‘alar (NFT)", text: "Noyob kolleksion Telegram sovg‘alari" },
   ];
   return (
-    <section className="keep-light bg-[#050a24] text-[#fff]">
+    <section className="keep-light bg-[#030716] text-[#fff]">
       <div className="mx-auto max-w-7xl px-4 pb-16 sm:px-6 md:pb-20">
         <div className="relative overflow-hidden rounded-[2rem] bg-gradient-to-br from-[#1b1f6b] via-[#0d1446] to-[#2a1260] p-6 ring-1 ring-[#8ea2ff40] sm:p-10">
           <div aria-hidden className="pointer-events-none absolute -right-10 -top-10 size-72 rounded-full bg-[#a855f7]/25 blur-3xl" />
@@ -132,7 +132,7 @@ export function OrderBand() {
     { icon: <Send className="size-6" />, title: "Ma’lumotni oling", text: "Servis tez faollashtiriladi, ma’lumotlar sizga yuboriladi." },
   ];
   return (
-    <section id="qanday" className="keep-light scroll-mt-20 relative overflow-hidden bg-[radial-gradient(ellipse_at_20%_0%,#1e2a8a_0%,#0b1150_45%,#050a24_100%)] text-[#fff]">
+    <section id="qanday" className="keep-light scroll-mt-20 relative overflow-hidden bg-[radial-gradient(ellipse_at_20%_0%,#141d63_0%,#080d30_45%,#030716_100%)] text-[#fff]">
       <div className="mx-auto grid max-w-7xl items-center gap-10 px-4 py-16 sm:px-6 md:grid-cols-[1.1fr_1fr] md:py-20">
         <div>
           <h2 className="text-[clamp(2rem,5vw,3.2rem)] font-black italic leading-none tracking-tight">Buyurtma berish — 3 qadam</h2>

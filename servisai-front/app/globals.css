@@ -582,8 +582,8 @@ body {
 
 /* ---------- Bosh sahifa: to‘q neon “ombor” uslubi ---------- */
 .home-dark {
-  --background: #040b2e;
-  --color-white: #0b1440;
+  --background: #030716;
+  --color-white: #0a1130;
   --brand-soft: #14215a;
   --color-slate-50: #0d1849;
   --color-slate-100: #16225a;
@@ -594,7 +594,7 @@ body {
   --gold: #ffd21f;
 }
 .home-dark header {
-  background: rgb(3 8 34 / 0.72);
+  background: rgb(2 5 18 / 0.8);
   border-color: rgb(130 165 255 / 0.14);
 }
 /* Metall tugma: kumush gradient, pastida neon chiziq, ustidan yaltiroq o‘tadi */

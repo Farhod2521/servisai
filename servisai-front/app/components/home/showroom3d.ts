@@ -1,189 +1,293 @@
 import * as T from "three";
+import { heroMetrics } from "./metrics";
 
-// Bosh sahifadagi 3D vitrina. Markazda — neon halqali tagda katta oq yaltiroq plitka (tanlangan servis),
-// atrofida — kichikroq, qiya suzib turgan qo‘shni servislar. Fon shaffof: orqadagi to‘lqinlar ko‘rinadi.
-// Holat tashqaridan update() bilan beriladi, harakatlar shu yerda silliq hisoblanadi.
+// Bosh sahifadagi 3D vitrina: servislar podium atrofida to‘liq aylana bo‘ylab yuradi.
+// Tanlangani oldinda, podium ustida; qolganlari yonlardan orqaga o‘tib, markaziy plitka ortida yashirinadi.
+// Podium yuzasi — dunyo markazi (0,0,0). Ranglar ekran fazosida hisoblanadi (yoritish shu fayldagi shaderda).
 
 export type WorldItem = { key: string; logo: HTMLCanvasElement };
 export type WorldGroup = { items: WorldItem[] };
+/** sel — har bo‘lim uchun cheksiz butun son: +1 — aylananing keyingi o‘rni */
 export type WorldState = { cat: number; sel: number[]; pop: number };
 
 const cl = (x: number, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 const ease = (x: number) => x * x * (3 - 2 * x);
+const mod = (a: number, n: number) => ((a % n) + n) % n;
 
-// Qo‘shnilar joylashuvi: d — markazdan nechanchi (manfiy — chapda). [x, y, z, o‘lcham]
-const SLOTS: [number, number, number, number][] = [
-  [0, 1.8, 0.6, 1.18],
-  [2.55, 2.55, -1.2, 0.58],
-  [3.15, 1.05, 0.3, 0.64],
-  [4.2, 2.0, -2.4, 0],
+// Aylanadagi o‘rinlar: tanlanganidan 0, 1, 2, 3 qadam. [burchak°, balandlik, yarim o‘lcham]
+const RING: [number, number, number][] = [
+  [0, 1.66, 1.7],
+  [72, 0.52, 0.76],
+  [128, 1.4, 0.66],
+  [180, 1.6, 0.5],
 ];
-function slot(d: number): [number, number, number, number] {
-  const a = Math.min(Math.abs(d), 3);
-  const i = Math.floor(a), f = a - i;
-  const p = SLOTS[i], q = SLOTS[Math.min(i + 1, 3)];
-  const s = Math.sign(d) || 1;
-  return [s * (p[0] + (q[0] - p[0]) * f), p[1] + (q[1] - p[1]) * f, p[2] + (q[2] - p[2]) * f, p[3] + (q[3] - p[3]) * f];
+const RADIUS = 3.62;
+
+/** Yostiqsimon yumaloq plitka: tekis old yuza, chetlari to‘liq dumaloq */
+function tileGeometry() {
+  const R = 0.56, D = 0.4, B = 0.2, ARC = 14, BEV = 12;
+  const pos: number[] = [], nor: number[] = [], idx: number[] = [];
+  const outline: [number, number, number, number][] = []; // burchak markazi x,y va normal
+  for (let q = 0; q < 4; q++)
+    for (let i = 0; i <= ARC; i++) {
+      const a = ((q + i / ARC) * Math.PI) / 2;
+      const nx = Math.cos(a), ny = Math.sin(a);
+      outline.push([(q === 0 || q === 3 ? 1 : -1) * (1 - R), (q < 2 ? 1 : -1) * (1 - R), nx, ny]);
+    }
+  const N = outline.length;
+  const ring = (inset: number, z: number, s: number, c: number) => {
+    for (const [ox, oy, nx, ny] of outline) {
+      pos.push(ox + nx * (R - inset), oy + ny * (R - inset), z);
+      nor.push(nx * s, ny * s, c);
+    }
+  };
+  for (let i = 0; i <= BEV; i++) {
+    const a = ((i / BEV) * Math.PI) / 2;
+    ring(B * (1 - Math.sin(a)), D - B + B * Math.cos(a), Math.sin(a), Math.cos(a));
+  }
+  for (let i = 0; i <= BEV; i++) {
+    const a = ((1 + i / BEV) * Math.PI) / 2;
+    ring(B * (1 - Math.sin(a)), -(D - B) + B * Math.cos(a), Math.sin(a), Math.cos(a));
+  }
+  const rings = 2 * BEV + 2;
+  for (let r = 0; r < rings - 1; r++)
+    for (let i = 0; i < N; i++) {
+      const a = r * N + i, b = r * N + ((i + 1) % N);
+      idx.push(a, a + N, b, b, a + N, b + N);
+    }
+  // Old va orqa qopqoq
+  for (const [r, z] of [[0, 1], [rings - 1, -1]]) {
+    const c = pos.length / 3;
+    pos.push(0, 0, D * z);
+    nor.push(0, 0, z);
+    for (let i = 0; i < N; i++) {
+      const a = r * N + i, b = r * N + ((i + 1) % N);
+      if (z > 0) idx.push(c, a, b);
+      else idx.push(c, b, a);
+    }
+  }
+  const g = new T.BufferGeometry();
+  g.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
+  g.setAttribute("normal", new T.Float32BufferAttribute(nor, 3));
+  g.setIndex(idx);
+  return g;
 }
 
-function canvasTex(w: number, h: number, draw: (g: CanvasRenderingContext2D, w: number, h: number) => void) {
+const VERT = /* glsl */ `
+varying vec3 vN; varying vec3 vP; varying vec3 vL; varying float vBack;
+void main() {
+  vL = position; vBack = normal.z;
+  vN = normalize(normalMatrix * normal);
+  vec4 p = modelViewMatrix * vec4(position, 1.0);
+  vP = p.xyz;
+  gl_Position = projectionMatrix * p;
+}`;
+
+// Oq sir ustida neon: chapdan ko‘k, o‘ngdan binafsha, pastdan feruza yorug‘lik
+const FRAG = /* glsl */ `
+uniform sampler2D map; uniform float dim; uniform float pop;
+varying vec3 vN; varying vec3 vP; varying vec3 vL; varying float vBack;
+void main() {
+  vec2 uv = vL.xy * 0.5 + 0.5;
+  if (vBack < -0.02) uv.x = 1.0 - uv.x;
+  vec3 base = texture2D(map, uv).rgb;
+  vec3 N = normalize(vN), V = normalize(-vP);
+  float lum = dot(base, vec3(0.3, 0.6, 0.1));
+  float side = smoothstep(0.12, 0.95, 1.0 - max(dot(N, V), 0.0));
+
+  // Old yuza: yuqoridan yumshoq yorug‘lik, pastga qarab siyohrang soya
+  vec3 col = base * mix(vec3(0.88, 0.87, 1.0), vec3(1.0), smoothstep(-1.0, 0.7, vL.y - vL.x * 0.35));
+
+  float r = smoothstep(0.05, 0.9, N.x), l = smoothstep(0.05, 0.9, -N.x);
+  float b = smoothstep(0.05, 0.9, -N.y), t = smoothstep(0.05, 0.9, N.y);
+  vec3 rim = vec3(0.60, 0.30, 1.0) * r * (1.0 - b * 0.75)
+           + vec3(0.24, 0.50, 1.0) * l
+           + mix(vec3(0.42, 0.42, 1.0), vec3(0.05, 0.80, 1.0), smoothstep(-0.35, 0.75, N.x)) * b * 1.1
+           + vec3(0.86, 0.86, 1.0) * t * 0.85;
+  float dark = 1.0 - smoothstep(0.15, 0.6, lum);
+  vec3 rimLit = mix(rim, base * 0.6 + rim * 0.45, dark);
+  col = mix(col, rimLit, side * 0.92);
+
+  // Yaltirash: chap-yuqoridagi yorug‘lik va qirradagi ingichka nur
+  vec3 h1 = normalize(normalize(vec3(-0.55, 0.75, 0.75)) + V);
+  col += pow(max(dot(N, h1), 0.0), 70.0) * 0.55 * side;
+  vec3 h2 = normalize(normalize(vec3(0.9, -0.25, 0.55)) + V);
+  col += vec3(0.75, 0.55, 1.0) * pow(max(dot(N, h2), 0.0), 40.0) * 0.6 * side;
+  float fr = pow(1.0 - max(dot(N, V), 0.0), 3.5);
+  col += rim * fr * 0.55;
+
+  col = mix(col, vec3(0.05, 0.07, 0.24), dim) + pop * 0.12;
+  gl_FragColor = vec4(col, 1.0);
+}`;
+
+const PODIUM_SRC = "/podium.webp";
+
+function canvasTex(w: number, h: number, draw: (g: CanvasRenderingContext2D) => void) {
   const c = document.createElement("canvas");
   c.width = w;
   c.height = h;
-  draw(c.getContext("2d")!, w, h);
-  const t = new T.CanvasTexture(c);
-  t.colorSpace = T.SRGBColorSpace;
-  return t;
-}
-
-/** Ilova ikonkasi shaklidagi (yumaloq burchakli) shakl, [-1, 1] oralig‘ida */
-function roundedRect(r: number) {
-  const s = new T.Shape();
-  const a = -1, b = 1;
-  s.moveTo(a + r, a);
-  s.lineTo(b - r, a);
-  s.quadraticCurveTo(b, a, b, a + r);
-  s.lineTo(b, b - r);
-  s.quadraticCurveTo(b, b, b - r, b);
-  s.lineTo(a + r, b);
-  s.quadraticCurveTo(a, b, a, b - r);
-  s.lineTo(a, a + r);
-  s.quadraticCurveTo(a, a, a + r, a);
-  return s;
+  draw(c.getContext("2d")!);
+  return new T.CanvasTexture(c);
 }
 
 export function createWorld(host: HTMLElement, groups: WorldGroup[], opts: { still: boolean }) {
   const renderer = new T.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" });
   renderer.setClearColor(0x000000, 0);
-  renderer.toneMapping = T.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.05;
-  renderer.outputColorSpace = T.SRGBColorSpace;
+  // Barcha ranglar tayyor sRGB qiymatida: qo‘shimcha o‘zgartirish kerak emas
+  renderer.outputColorSpace = T.LinearSRGBColorSpace;
   const canvas = renderer.domElement;
   canvas.style.cssText = "position:absolute;inset:0;width:100%;height:100%;display:block";
   host.appendChild(canvas);
 
   const scene = new T.Scene();
-  const cam = new T.PerspectiveCamera(40, 1, 0.1, 120);
+  const cam = new T.PerspectiveCamera(30, 1, 0.1, 60);
+  const PITCH = 0.18, DIST = 17;
+  const css = (c: string) => new T.Color().setStyle(c, T.LinearSRGBColorSpace);
 
-  // Yaltiroq yuzalar uchun muhit aksi: ko‘k-binafsha yorug‘lik panellari
-  {
-    const env = new T.Scene();
-    env.background = new T.Color("#0b1033");
-    const panel = (c: string, k: number, x: number, y: number, z: number, w: number, h: number, d: number) => {
-      const m = new T.Mesh(new T.BoxGeometry(w, h, d), new T.MeshBasicMaterial({ color: new T.Color(c).multiplyScalar(k) }));
-      m.position.set(x, y, z);
-      env.add(m);
-    };
-    panel("#ffffff", 7, 0, 9, 3, 10, 0.3, 3);
-    panel("#4f7cff", 6, -9, 3, 2, 0.3, 7, 5);
-    panel("#a855f7", 6, 9, 3, 2, 0.3, 7, 5);
-    panel("#ffffff", 4, 2, 4, 10, 4, 6, 0.3);
-    const pm = new T.PMREMGenerator(renderer);
-    scene.environment = pm.fromScene(env, 0.04).texture;
-    pm.dispose();
-  }
-
-  scene.add(new T.HemisphereLight("#c7d2ff", "#1a1050", 0.9));
-  const key = new T.DirectionalLight("#ffffff", 1.6);
-  key.position.set(1, 8, 9);
-  scene.add(key);
-  const violet = new T.PointLight("#8b5cf6", 40, 14, 1.5);
-  const blue = new T.PointLight("#3b82f6", 40, 14, 1.5);
-  scene.add(violet, blue);
-
-  const glowTex = canvasTex(64, 64, (g) => {
-    const r = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-    r.addColorStop(0, "#fff");
-    r.addColorStop(0.35, "rgba(255,255,255,.35)");
+  const glowTex = canvasTex(128, 128, (g) => {
+    const r = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+    r.addColorStop(0, "rgba(255,255,255,1)");
+    r.addColorStop(0.3, "rgba(255,255,255,.45)");
+    r.addColorStop(0.65, "rgba(255,255,255,.1)");
     r.addColorStop(1, "rgba(255,255,255,0)");
     g.fillStyle = r;
-    g.fillRect(0, 0, 64, 64);
+    g.fillRect(0, 0, 128, 128);
   });
-  const halo = (c: string, o: number, w: number, h: number) =>
-    new T.Mesh(
-      new T.PlaneGeometry(w, h),
-      new T.MeshBasicMaterial({ map: glowTex, color: c, transparent: true, opacity: o, blending: T.AdditiveBlending, depthWrite: false }),
+  const plane = new T.PlaneGeometry(1, 1);
+  const halo = (parent: T.Object3D, c: string, o: number, x: number, y: number, z: number, w: number, h: number, order = -3) => {
+    const m = new T.Mesh(
+      plane,
+      new T.MeshBasicMaterial({ map: glowTex, color: css(c), transparent: true, opacity: o, blending: T.AdditiveBlending, depthWrite: false }),
     );
+    m.position.set(x, y, z);
+    m.scale.set(w, h, 1);
+    m.renderOrder = order;
+    parent.add(m);
+    return m;
+  };
 
-  /* Markaziy tag: tayyor neon podium rasmi (public/podium.png), doim kameraga qaragan tekislikda */
-  const stage = new T.Group();
-  scene.add(stage);
-  const PODIUM_W = 6.6;
-  const PODIUM_H = PODIUM_W * (466 / 1400);
-  const podiumTex = new T.TextureLoader().load("/podium.png");
-  podiumTex.colorSpace = T.SRGBColorSpace;
-  podiumTex.anisotropy = 8;
-  const podium = new T.Mesh(
-    new T.PlaneGeometry(PODIUM_W, PODIUM_H),
-    new T.MeshBasicMaterial({ map: podiumTex, transparent: true, depthWrite: false, toneMapped: false }),
-  );
-  // Rasmdagi ustki ellips markazi balandligining 34% ida — plitka aynan shu yuzaga “qo‘nadi”
-  podium.position.set(0, 0.5 - (0.5 - 0.343) * PODIUM_H, -0.2);
-  podium.renderOrder = -1;
-  stage.add(podium);
-  const floorGlow = halo("#a855f7", 0.35, 8, 8);
-  floorGlow.rotation.x = -Math.PI / 2;
-  floorGlow.position.y = 0.01;
-  stage.add(floorGlow);
-  const backGlow = halo("#6d5dfc", 0.45, 7.5, 7.5);
-  backGlow.position.set(0, 2.2, -1.2);
-  stage.add(backGlow);
+  /* Podiumlar: markaziy va oldingi ikki yon plitka ostidagi yupqa tagliklar (+ poldagi akslari) */
+  const ASPECT = 315 / 1079, RIM = 0.31; // rasmdagi ustki ellips markazi balandlikning 31% ida
+  const podTex = new T.Texture();
+  const refTex = new T.Texture();
+  const flats = new T.Group(); // kameraga qaragan tekisliklar
+  flats.rotation.x = -PITCH;
+  scene.add(flats);
+  const flat = (tex: T.Texture, w: number, h: number, x: number, y: number, z: number, o: number, order: number) => {
+    const m = new T.Mesh(plane, new T.MeshBasicMaterial({ map: tex, transparent: true, opacity: o, depthWrite: false }));
+    m.scale.set(w, h, 1);
+    m.position.set(x, y, z);
+    m.renderOrder = order;
+    m.visible = false;
+    flats.add(m);
+    return m;
+  };
+  const PW = 4.9, PH = PW * ASPECT;
+  const podium = flat(podTex, PW, PH, 0, -(0.5 - RIM) * PH, 0, 1, -1);
+  const bottom = -(1 - RIM) * PH;
+  const mirror = flat(refTex, PW * 1.17, PH * 1.15, 0, bottom - PH * 0.42, 0, 0.3, -2);
+  const discs = [-1, 1].map((s) => {
+    const w = 2.35, h = w * ASPECT * 0.62;
+    return flat(podTex, w, h, s * 3.75, -0.36 - (0.5 - RIM) * h, -0.4, 0.8, -1);
+  });
+  const img = new Image();
+  img.onload = () => {
+    podTex.image = img;
+    podTex.needsUpdate = true;
+    const c = document.createElement("canvas");
+    c.width = 540;
+    c.height = 158;
+    const g = c.getContext("2d")!;
+    g.filter = "blur(11px)";
+    g.translate(0, 158);
+    g.scale(1, -1);
+    g.drawImage(img, 40, 24, 460, 134);
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.filter = "none";
+    g.globalCompositeOperation = "destination-in";
+    const f = g.createLinearGradient(0, 0, 0, 158);
+    f.addColorStop(0, "rgba(0,0,0,.85)");
+    f.addColorStop(0.5, "rgba(0,0,0,.3)");
+    f.addColorStop(1, "rgba(0,0,0,0)");
+    g.fillStyle = f;
+    g.fillRect(0, 0, 540, 158);
+    refTex.image = c;
+    refTex.needsUpdate = true;
+    [podium, mirror, ...discs].forEach((m) => (m.visible = true));
+  };
+  img.src = PODIUM_SRC;
+
+  const under = halo(flats, "#7c3aed", 0.6, 0, -0.75, -0.3, 7.2, 2);
+  const backL = halo(flats, "#4a46ff", 0.62, -0.9, 1.6, -1.6, 5.4, 5.6);
+  const backR = halo(flats, "#8b3dff", 0.5, 1.2, 1.7, -1.6, 4.8, 5.4);
+  // Poldagi yorug‘lik izlari
+  halo(flats, "#7d74ff", 0.62, -0.95, -1.75, -0.2, 1.9, 2.7);
+  halo(flats, "#1e8bff", 0.62, 1.05, -1.75, -0.2, 1.7, 2.4);
+  halo(flats, "#8fa2ff", 0.45, -3.4, -1.1, -0.2, 1.8, 2.3);
+  halo(flats, "#8fa2ff", 0.45, 3.4, -1.1, -0.2, 1.8, 2.3);
 
   /* Chang zarralari */
   const pg = new T.BufferGeometry();
   const pa: number[] = [];
-  for (let i = 0; i < 260; i++) pa.push(((i * 7.31) % 18) - 9, ((i * 3.77) % 7) + 0.2, ((i * 5.13) % 10) - 7);
+  for (let i = 0; i < 90; i++) pa.push(((i * 7.31) % 11) - 5.5, ((i * 3.77) % 6) - 0.6, ((i * 5.13) % 6) - 4);
   pg.setAttribute("position", new T.Float32BufferAttribute(pa, 3));
-  const pts = new T.Points(pg, new T.PointsMaterial({ map: glowTex, color: "#a5b4fc", size: 0.07, transparent: true, opacity: 0.6, blending: T.AdditiveBlending, depthWrite: false }));
-  stage.add(pts);
+  const pts = new T.Points(
+    pg,
+    new T.PointsMaterial({ map: glowTex, color: css("#8ea6ff"), size: 0.06, transparent: true, opacity: 0.55, blending: T.AdditiveBlending, depthWrite: false }),
+  );
+  scene.add(pts);
 
-  /* Plitkalar: oldi — logotip, qirralari — oq yaltiroq (lak) */
-  const tokenGeo = new T.ExtrudeGeometry(roundedRect(0.5), { depth: 0.42, bevelEnabled: true, bevelSize: 0.13, bevelThickness: 0.16, bevelSegments: 5, curveSegments: 14 });
-  tokenGeo.translate(0, 0, -0.21);
-  const shell = new T.MeshPhysicalMaterial({ color: "#eef0ff", metalness: 0, roughness: 0.18, clearcoat: 1, clearcoatRoughness: 0.08, sheen: 0.4, sheenColor: new T.Color("#c4b5fd") });
-  const disposables: { dispose(): void }[] = [tokenGeo, glowTex, shell, podiumTex];
-
-  type Slot = { token: T.Group; glow: T.Mesh };
+  /* Plitkalar */
+  const geo = tileGeometry();
+  const textures: T.Texture[] = [];
+  type Tile = { token: T.Group; mat: T.ShaderMaterial; glow: T.Mesh };
   const zones = groups.map((grp) => {
     const z = new T.Group();
-    stage.add(z);
-    const slots: Slot[] = grp.items.map((it) => {
+    scene.add(z);
+    const texs = grp.items.map((it) => {
       const tex = new T.CanvasTexture(it.logo);
-      tex.colorSpace = T.SRGBColorSpace;
       tex.anisotropy = 8;
-      tex.repeat.set(0.5, 0.5);
-      tex.offset.set(0.5, 0.5);
-      // Logotip asl ranglarida: yoritish va tone mapping unga ta’sir qilmaydi
-      const face = new T.MeshBasicMaterial({ map: tex, toneMapped: false });
-      disposables.push(tex, face);
-      const token = new T.Group();
-      token.add(new T.Mesh(tokenGeo, [face, shell]));
-      const glow = halo("#7c6cff", 0, 3.6, 3.6);
-      glow.position.z = -0.7;
-      token.add(glow);
-      z.add(token);
-      return { token, glow };
+      textures.push(tex);
+      return tex;
     });
-    return { z, slots };
+    // Aylana to‘liq ko‘rinishi uchun kamida 6 ta plitka kerak: kam bo‘lsa servislar takrorlanadi
+    const n = texs.length;
+    const total = n === 1 ? 1 : n * Math.ceil(6 / n);
+    const tiles: Tile[] = Array.from({ length: total }, (_, i) => {
+      const mat = new T.ShaderMaterial({
+        vertexShader: VERT,
+        fragmentShader: FRAG,
+        uniforms: { map: { value: texs[i % n] }, dim: { value: 0 }, pop: { value: 0 } },
+      });
+      const token = new T.Group();
+      token.add(new T.Mesh(geo, mat));
+      z.add(token);
+      const glow = halo(z, i % 2 ? "#8b5cf6" : "#4f7cff", 0, 0, 0, 0, 1, 1, -2);
+      return { token, mat, glow };
+    });
+    return { z, tiles };
   });
 
   const live = { cat: 0, sel: groups.map(() => 0), pop: 0, spin: 0 };
   let target: WorldState = { cat: 0, sel: groups.map(() => 0), pop: 0 };
-  let lastPop = 0;
-  let mx = 0, smx = 0;
+  let first = true, lastPop = 0, mx = 0, my = 0, smx = 0, smy = 0;
 
   const onMove = (e: PointerEvent) => {
-    if (e.pointerType === "mouse") mx = e.clientX / innerWidth - 0.5;
+    if (e.pointerType !== "mouse" || opts.still) return;
+    mx = e.clientX / innerWidth - 0.5;
+    my = e.clientY / innerHeight - 0.5;
   };
   addEventListener("pointermove", onMove);
 
-  let W = 1, H = 1;
   const fit = () => {
-    W = host.clientWidth;
-    H = host.clientHeight;
+    const W = Math.max(1, host.clientWidth), H = Math.max(1, host.clientHeight);
+    const m = heroMetrics(W, H);
     renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.75));
     renderer.setSize(W, H, false);
     cam.aspect = W / H;
+    cam.fov = (2 * Math.atan(H / m.u / 2 / DIST) * 180) / Math.PI;
+    // Podium markazi aynan (cx, sy) pikselga tushadi
+    cam.setViewOffset(W, H, W / 2 - m.cx, H / 2 - m.sy, W, H);
     cam.updateProjectionMatrix();
   };
   const ro = new ResizeObserver(fit);
@@ -200,66 +304,69 @@ export function createWorld(host: HTMLElement, groups: WorldGroup[], opts: { sti
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
     if (!visible) return;
-    const q = opts.still ? 1 : 1 - Math.exp(-dt * 6);
+    const q = opts.still ? 1 : 1 - Math.exp(-dt * 4.2);
     if (!opts.still) t += dt;
 
-    live.cat += (target.cat - live.cat) * q * 0.8;
+    live.cat += (target.cat - live.cat) * (opts.still ? 1 : Math.min(1, q * 1.4));
     target.sel.forEach((v, i) => (live.sel[i] += (v - live.sel[i]) * q));
     if (target.pop !== lastPop) {
       lastPop = target.pop;
-      live.pop = 1;
-      live.spin = Math.PI * 2;
+      if (!opts.still) {
+        live.pop = 1;
+        live.spin = Math.PI * 2;
+      }
     }
     live.pop *= Math.exp(-dt * 3.2);
     live.spin *= Math.exp(-dt * 3);
     smx += (mx - smx) * 0.06;
-
-    const wide = W / H > 1.05;
-    // Katta ekranda vitrina o‘ngda (chapda matn), telefonda markazda
-    stage.position.x = wide ? 2.6 : 0;
-    stage.scale.setScalar(wide ? 0.95 : 0.62);
+    smy += (my - smy) * 0.06;
 
     zones.forEach((zone, ci) => {
       const w = ease(cl(1 - Math.abs(ci - live.cat)));
       zone.z.visible = w > 0.01;
       if (!zone.z.visible) return;
-      // Bo‘lim almashganda plitkalar tagdan ko‘tarilib chiqadi
-      zone.z.position.y = -2.6 * (1 - w);
-      zone.z.scale.setScalar(0.6 + 0.4 * w);
-      const n = zone.slots.length;
-      const sel = live.sel[ci];
-      const me = ci === Math.round(live.cat);
-      zone.slots.forEach((s, i) => {
-        let d = i - sel;
-        if (n >= 5) d = ((((d + n / 2) % n) + n) % n) - n / 2;
-        const [x, y, z, sc0] = slot(d);
-        const near = ease(cl(1 - Math.abs(d)));
-        s.token.visible = sc0 > 0.02;
-        const bob = Math.sin(t * 1.4 + i * 1.7) * (0.08 + 0.06 * (1 - near));
-        s.token.position.set(x, y + bob, z);
-        const sc = sc0 * (1 + (me ? live.pop * 0.18 * near : 0));
-        s.token.scale.setScalar(Math.max(sc, 0.0001));
-        const side = Math.sign(d);
-        s.token.rotation.y = -side * 0.5 * (1 - near) + Math.sin(t * 0.9) * 0.18 * near + (me ? live.spin * near : 0);
-        s.token.rotation.z = side * 0.12 * (1 - near) + Math.sin(t * 1.1 + i) * 0.02;
-        s.token.rotation.x = -0.06 + (1 - near) * 0.08;
-        (s.glow.material as T.MeshBasicMaterial).opacity = 0.55 * near * w;
+      // Bo‘lim almashganda aylana markazdan yoyilib chiqadi
+      const spread = 0.35 + 0.65 * w;
+      const total = zone.tiles.length;
+      zone.tiles.forEach((s, i) => {
+        const d = mod(i - live.sel[ci] + total / 2, total) - total / 2;
+        const ad = Math.abs(d), sg = Math.sign(d) || 1;
+        s.token.visible = s.glow.visible = ad < 3;
+        if (ad >= 3) return;
+        const k = Math.floor(ad), f = ad - k;
+        const p = RING[k], n = RING[k + 1];
+        const ang = ((p[0] + (n[0] - p[0]) * f) * Math.PI) / 180;
+        const fe = ease(f);
+        const near = ease(cl(1 - ad)), back = ease(cl(ad - 1));
+        const bob = Math.sin(t * 1.3 + i * 1.7) * (0.035 + 0.035 * (1 - near));
+        const x = sg * RADIUS * Math.sin(ang) * spread;
+        const y = p[1] + (n[1] - p[1]) * fe + bob - 1.2 * (1 - w);
+        const z = 2 * Math.cos(ang) - 1.2 * near - 0.6;
+        const size = (p[2] + (n[2] - p[2]) * fe) * w * (1 + live.pop * 0.12 * near);
+        s.token.position.set(x, y, z);
+        s.token.scale.setScalar(Math.max(size, 0.0001));
+        s.token.rotation.set(
+          -0.2 + 0.06 * (1 - near) + smy * 0.16,
+          (-0.4 + Math.sin(t * 0.7) * 0.09 + live.spin) * near - sg * 0.46 * (1 - near) + smx * 0.35,
+          0.035 * near - sg * 0.09 * (1 - near) + Math.sin(t * 0.9 + i) * 0.015,
+        );
+        s.mat.uniforms.dim.value = 0.3 * back + 0.4 * (1 - w);
+        s.mat.uniforms.pop.value = live.pop * near;
+        s.glow.position.set(x, y, z - 0.5);
+        s.glow.scale.setScalar(size * 3.3);
+        (s.glow.material as T.MeshBasicMaterial).opacity = (0.34 + 0.3 * near - 0.16 * back) * w;
       });
     });
 
-    // Podium kameraga qarab turadi; tanlanganda bir oz “nafas oladi”
-    podium.quaternion.copy(cam.quaternion);
-    podium.scale.setScalar(1 + live.pop * 0.05 + Math.sin(t * 2) * 0.004);
-    (floorGlow.material as T.MeshBasicMaterial).opacity = 0.3 + 0.06 * Math.sin(t * 2.2) + live.pop * 0.3;
-    pts.rotation.y = t * 0.03;
-    violet.position.set(stage.position.x - 3.5, 3, 3);
-    blue.position.set(stage.position.x + 3.5, 2.5, 3);
+    const breath = Math.sin(t * 1.6);
+    podium.scale.set(PW * (1 + live.pop * 0.03), PH * (1 + live.pop * 0.03), 1);
+    (under.material as T.MeshBasicMaterial).opacity = 0.55 + 0.07 * breath + live.pop * 0.3;
+    (backL.material as T.MeshBasicMaterial).opacity = 0.6 + 0.05 * breath;
+    (backR.material as T.MeshBasicMaterial).opacity = 0.48 - 0.05 * breath;
+    pts.rotation.y = Math.sin(t * 0.08) * 0.4;
 
-    const cx = stage.position.x;
-    cam.position.set(cx * 0.35 + smx * 1.2, wide ? 3.3 : 3.6, wide ? 11 : 13.5);
-    cam.lookAt(cx * 0.35, wide ? 1.9 : 0.15, 0);
-    cam.fov = wide ? 40 : 44;
-    cam.updateProjectionMatrix();
+    cam.position.set(smx * 0.7, DIST * Math.sin(PITCH), DIST * Math.cos(PITCH));
+    cam.lookAt(0, 0, 0);
     renderer.render(scene, cam);
   };
   raf = requestAnimationFrame(loop);
@@ -267,17 +374,24 @@ export function createWorld(host: HTMLElement, groups: WorldGroup[], opts: { sti
   return {
     update(s: WorldState) {
       target = s;
+      if (first) {
+        first = false;
+        lastPop = s.pop;
+        live.cat = s.cat;
+        live.sel = [...s.sel];
+      }
     },
     dispose() {
       cancelAnimationFrame(raf);
+      img.onload = null;
       ro.disconnect();
       io.disconnect();
       removeEventListener("pointermove", onMove);
-      disposables.forEach((d) => d.dispose());
+      [glowTex, podTex, refTex, ...textures].forEach((x) => x.dispose());
       scene.traverse((o) => {
         if (o instanceof T.Mesh || o instanceof T.Points) {
           o.geometry.dispose();
-          (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => m.dispose());
+          (o.material as T.Material).dispose();
         }
       });
       renderer.dispose();
@@ -286,7 +400,7 @@ export function createWorld(host: HTMLElement, groups: WorldGroup[], opts: { sti
   };
 }
 
-/* ---------- Logotiplarni rasmga aylantirish ---------- */
+/* ---------- Logotiplarni plitka yuzasiga aylantirish ---------- */
 
 const loadImage = (src: string) =>
   new Promise<HTMLImageElement | null>((res) => {
@@ -299,21 +413,135 @@ const loadImage = (src: string) =>
 
 const isClear = (c: string | undefined) => !c || c === "transparent" || c === "rgba(0, 0, 0, 0)";
 const isWhite = (c: string) => /^rgba?\(255, 255, 255(, 1)?\)$/.test(c);
+const NIGHT = "#0d1230";
+const S = 512;
+
+function white(g: CanvasRenderingContext2D) {
+  const w = g.createLinearGradient(0, 0, S, S);
+  w.addColorStop(0, "#ffffff");
+  w.addColorStop(1, "#f1f1ff");
+  g.fillStyle = w;
+  g.fillRect(0, 0, S, S);
+}
 
 /**
- * Sahifadagi (yashirin) logo elementidan 512px rasm: oq yaltiroq plitka ustida rangli logotip.
- * Rangli plitkali logolarda (masalan, ChatGPT — yashil) belgining o‘zi shu rangda chiziladi.
+ * Brend ikonkasini plitkaga moslash. Ikonka foni aniqlanadi:
+ *  - to‘q fon + rangli belgi → fon olib tashlanadi, belgi oq plitkada;
+ *  - to‘q fon + oq/kulrang belgi (ChatGPT, CapCut) → butun plitka to‘q;
+ *  - oq yoki rangli tekis fon → plitkaning o‘zi shu rangda;
+ *  - fonsiz belgi → oq plitkada; murakkab fon → ikonka plitkani to‘liq qoplaydi.
  */
+function drawIcon(g: CanvasRenderingContext2D, im: HTMLImageElement) {
+  const M = 384;
+  const c = document.createElement("canvas");
+  c.width = c.height = M;
+  const x = c.getContext("2d", { willReadFrequently: true })!;
+  const iw = im.naturalWidth || M, ih = im.naturalHeight || M, k = M / Math.max(iw, ih);
+  x.drawImage(im, (M - iw * k) / 2, (M - ih * k) / 2, iw * k, ih * k);
+  const data = x.getImageData(0, 0, M, M);
+  const a = data.data;
+  let x0 = M, y0 = M, x1 = -1, y1 = -1;
+  for (let j = 0; j < M; j++)
+    for (let i = 0; i < M; i++)
+      if (a[(j * M + i) * 4 + 3] > 128) {
+        if (i < x0) x0 = i;
+        if (i > x1) x1 = i;
+        if (j < y0) y0 = j;
+        if (j > y1) y1 = j;
+      }
+  if (x1 < 0) return false;
+  const bw = x1 - x0 + 1, bh = y1 - y0 + 1;
+  // box — logotip bo‘yi plitkaning qancha qismini egallashi
+  const place = (box: number) => {
+    const z = (S * box) / Math.max(bw, bh);
+    g.drawImage(c, x0, y0, bw, bh, (S - bw * z) / 2, (S - bh * z) / 2, bw * z, bh * z);
+  };
+
+  // Chetga yaqin nuqtalardan fon rangi
+  const probe: number[][] = [];
+  for (const e of [0.06, 0.94])
+    for (const p of [0.3, 0.4, 0.5, 0.6, 0.7])
+      for (const [px, py] of [[p, e], [e, p]]) {
+        const o = (Math.round(y0 + py * (bh - 1)) * M + Math.round(x0 + px * (bw - 1))) * 4;
+        probe.push([a[o], a[o + 1], a[o + 2], a[o + 3]]);
+      }
+  if (probe.filter((p) => p[3] < 128).length > 6) {
+    white(g);
+    place(0.66);
+    return true;
+  }
+  const med = [0, 1, 2].map((ch) => probe.map((p) => p[ch]).sort((m, n) => m - n)[probe.length >> 1]);
+  const dist = (r: number, gr: number, b: number) => Math.max(Math.abs(r - med[0]), Math.abs(gr - med[1]), Math.abs(b - med[2]));
+  const uniform = probe.filter((p) => dist(p[0], p[1], p[2]) < 26).length >= 16;
+  const hi = Math.max(...med), lo = Math.min(...med);
+
+  if (!uniform) {
+    g.filter = "blur(26px)";
+    place(1.35);
+    g.filter = "none";
+    place(1.02);
+    return true;
+  }
+  if (hi < 70 && hi - lo < 34) {
+    // To‘q fonni kesib olamiz
+    // Belgi fonga yaqin rangda bo‘lsa (Grok), kesish chegarasi ham shunga yarasha past
+    const inner: number[] = [];
+    for (let j = Math.round(y0 + bh * 0.1); j < y1 - bh * 0.1; j += 3)
+      for (let i = Math.round(x0 + bw * 0.1); i < x1 - bw * 0.1; i += 3) {
+        const o = (j * M + i) * 4;
+        inner.push(dist(a[o], a[o + 1], a[o + 2]));
+      }
+    inner.sort((m, n) => n - m);
+    const peak = inner[Math.floor(inner.length * 0.03)] ?? 255;
+    const from = peak < 90 ? 7 : 14, ramp = cl(peak * 0.7 - from, 10, 70);
+    let ink = 0, vivid = 0;
+    for (let j = 0; j < M; j++)
+      for (let i = 0; i < M; i++) {
+        const o = (j * M + i) * 4;
+        const edge = i < x0 + bw * 0.045 || i > x1 - bw * 0.045 || j < y0 + bh * 0.045 || j > y1 - bh * 0.045;
+        const al = edge ? 0 : cl((dist(a[o], a[o + 1], a[o + 2]) - from) / ramp) * (a[o + 3] / 255);
+        if (al > 0)
+          for (let ch = 0; ch < 3; ch++) a[o + ch] = cl((a[o + ch] - med[ch] * (1 - al)) / al, 0, 255);
+        a[o + 3] = al * 255;
+        if (al > 0.5) {
+          ink++;
+          if (Math.max(a[o], a[o + 1], a[o + 2]) - Math.min(a[o], a[o + 1], a[o + 2]) > 70) vivid++;
+        }
+      }
+    const colourful = ink > 200 && vivid / ink > 0.4;
+    if (!colourful) {
+      // Xira kulrang belgini (masalan, Grok) oqqa yaqinlashtiramiz
+      const hist = new Array(256).fill(0);
+      for (let o = 0; o < a.length; o += 4) if (a[o + 3] > 128) hist[Math.max(a[o], a[o + 1], a[o + 2])]++;
+      let top = 255;
+      for (let sum = 0; top > 60 && (sum += hist[top]) < ink * 0.1; ) top--;
+      const boost = Math.max(1, 238 / top);
+      for (let o = 0; o < a.length; o++) if (o % 4 !== 3) a[o] = Math.min(255, a[o] * boost);
+    }
+    x.putImageData(data, 0, 0);
+    if (colourful) white(g);
+    else {
+      g.fillStyle = NIGHT;
+      g.fillRect(0, 0, S, S);
+    }
+    place(0.98);
+    return true;
+  }
+  if (lo > 225) white(g);
+  else {
+    g.fillStyle = `rgb(${med.join(",")})`;
+    g.fillRect(0, 0, S, S);
+  }
+  place(0.94);
+  return true;
+}
+
+/** Sahifadagi (yashirin) logo elementidan 512px plitka yuzasi */
 export async function logoCanvas(el: HTMLElement | null, fallback: { name: string }) {
-  const S = 512;
   const c = document.createElement("canvas");
   c.width = c.height = S;
   const g = c.getContext("2d")!;
-  const bgGrad = g.createLinearGradient(0, 0, S, S);
-  bgGrad.addColorStop(0, "#ffffff");
-  bgGrad.addColorStop(1, "#e7e9ff");
-  g.fillStyle = bgGrad;
-  g.fillRect(0, 0, S, S);
+  white(g);
 
   const tile = (el?.querySelector("div") as HTMLElement | null) ?? el;
   const cs = tile ? getComputedStyle(tile) : null;
@@ -325,11 +553,12 @@ export async function logoCanvas(el: HTMLElement | null, fallback: { name: strin
   const svg = el?.querySelector("svg");
   if (img) {
     const im = await loadImage(img.src);
-    if (im) {
-      const p = S * 0.17;
-      g.drawImage(im, p, p, S - p * 2, S - p * 2);
-      return c;
+    try {
+      if (im && drawIcon(g, im)) return c;
+    } catch {
+      // Boshqa saytdagi rasm piksellarini o‘qib bo‘lmadi — harf chizamiz
     }
+    white(g);
   } else if (svg) {
     const clone = svg.cloneNode(true) as SVGElement;
     const col = tint ?? getComputedStyle(svg).color;
@@ -346,7 +575,7 @@ export async function logoCanvas(el: HTMLElement | null, fallback: { name: strin
     const url = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(new XMLSerializer().serializeToString(clone));
     const im = await loadImage(url);
     if (im) {
-      const p = S * 0.2;
+      const p = S * 0.18;
       g.drawImage(im, p, p, S - p * 2, S - p * 2);
       return c;
     }

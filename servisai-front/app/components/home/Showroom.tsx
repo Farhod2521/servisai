@@ -8,9 +8,21 @@ import { useShowroomLogos } from "../../lib/showroom";
 import { formatPrice } from "../../mahsulotlar/catalog-data";
 import { ArrowRight, Bolt, Headset, Shield } from "../icons";
 import { groupProducts, showcaseGroups, type ShowGroup } from "./groups";
+import { tr } from "../../lib/i18n";
 
 // Ombor sarlavhalari uchun qalin kursiv (Inter 900). Fayl loyiha ichida: build internetga bog‘lanmaydi
 const inter = localFont({ src: "../../fonts/inter-italic-900.woff2", weight: "900", style: "italic", display: "swap" });
+const interCyr = localFont({
+  src: "../../fonts/inter-italic-900-cyrillic.woff2",
+  weight: "900",
+  style: "italic",
+  display: "swap",
+  preload: false,
+  adjustFontFallback: false,
+  declarations: [{ prop: "unicode-range", value: "U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116" }],
+});
+const SHOW_FONT = `${interCyr.style.fontFamily}, ${inter.style.fontFamily}`;
+const showText = "font-[family-name:var(--show-font)] font-black italic";
 const AUTOPLAY_MS = 4500;
 
 type World = { update: (s: { cat: number; sel: number[]; pop: number }) => void; dispose: () => void };
@@ -52,7 +64,7 @@ export default function Showroom() {
         const byKey = new Map([...hosts].map((h) => [h.dataset.logo!, h]));
         const data = await Promise.all(
           groups.map(async (gr) => ({
-            label: gr.label,
+            label: tr(gr.label),
             color: gr.color,
             items: await Promise.all(
               gr.items.map(async (it) => ({
@@ -64,8 +76,8 @@ export default function Showroom() {
         );
         if (!alive || !stage.current) return;
         const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-        await document.fonts?.load(`italic 900 40px ${inter.style.fontFamily}`);
-        const made = await mod.createWorld(stage.current, data, { still, font: inter.style.fontFamily });
+        await document.fonts?.load(`italic 900 40px ${SHOW_FONT}`, "AБ");
+        const made = await mod.createWorld(stage.current, data, { still, font: SHOW_FONT });
         if (!alive) return made.dispose();
         w = made;
         world.current = w;
@@ -137,8 +149,8 @@ export default function Showroom() {
   return (
     <section
       className="keep-light relative isolate overflow-hidden bg-[#02061c] text-[#fff] [--neon:var(--c)]"
-      style={{ ["--c" as string]: g?.color ?? "#22d3ee" }}
-      aria-label="Servislar vitrinasi"
+      style={{ ["--c" as string]: g?.color ?? "#22d3ee", ["--show-font" as string]: SHOW_FONT }}
+      aria-label={tr("Servislar vitrinasi")}
     >
       <div
         ref={stage}
@@ -173,12 +185,12 @@ export default function Showroom() {
         <div className="pointer-events-none relative z-10 mx-auto flex h-full max-w-[1440px] flex-col px-4 pb-28 pt-5 sm:px-6 md:pb-32 md:pt-10">
           {/* Sarlavha */}
           <div className="pointer-events-none">
-            <h1 className={`${inter.className} text-[clamp(2.15rem,9vw,4rem)] leading-[0.95] tracking-[-0.03em]`}>
+            <h1 className={`${showText} text-[clamp(2.15rem,9vw,4rem)] leading-[0.95] tracking-[-0.03em]`}>
               ServisAI
               <br />
-              ombori
+              {tr("ombori")}
             </h1>
-            <p className="neon-text mt-2.5 text-lg font-extrabold text-[var(--c)] transition-colors">{g?.label ?? "Yuklanmoqda…"}</p>
+            <p className="neon-text mt-2.5 text-lg font-extrabold text-[var(--c)] transition-colors">{tr(g?.label) ?? tr("Yuklanmoqda…")}</p>
           </div>
 
           {/* Tanlangan servis */}
@@ -194,18 +206,18 @@ export default function Showroom() {
               <div className="h-40 w-72 animate-pulse rounded-3xl bg-[#ffffff0d]" />
             ) : (
               <>
-                <h2 className={`${inter.className} truncate pb-1 pr-2 text-[clamp(2rem,8.6vw,3.4rem)] leading-none tracking-[-0.03em]`}>{item.name}</h2>
-                <p className="mt-1 font-semibold text-[#b9c8f5]">{item.count} ta tarif</p>
+                <h2 className={`${showText} truncate pb-1 pr-2 text-[clamp(2rem,8.6vw,3.4rem)] leading-none tracking-[-0.03em]`}>{item.name}</h2>
+                <p className="mt-1 font-semibold text-[#b9c8f5]">{tr("{0} ta tarif", item.count)}</p>
                 <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-3">
-                  <p className={`${inter.className} mr-2 whitespace-nowrap text-[clamp(1.35rem,5.9vw,2.5rem)] tracking-[-0.02em] text-[#ffd21f]`}>
-                    {item.price !== null ? `${formatPrice(item.price)} so‘mdan` : "Hozircha tugagan"}
+                  <p className={`${showText} mr-2 whitespace-nowrap text-[clamp(1.35rem,5.9vw,2.5rem)] tracking-[-0.02em] text-[#ffd21f]`}>
+                    {item.price !== null ? tr("{0} so‘mdan", formatPrice(item.price)) : tr("Hozircha tugagan")}
                   </p>
                   <Link
                     href={item.href}
                     onClick={() => setPop((p) => p + 1)}
                     className="metal min-h-[54px] px-6 text-lg [clip-path:polygon(5%_0,100%_0,95%_100%,0_100%)]"
                   >
-                    Tanlash <ArrowRight className="size-4" />
+                    {tr("Tanlash")}{" "}<ArrowRight className="size-4" />
                   </Link>
                 </div>
               </>
@@ -220,7 +232,7 @@ export default function Showroom() {
             <Arrow dir={1} onClick={() => go(1)} className={`right-0 md:right-6 ${opened ? "" : "invisible opacity-0"}`} />
             <button
               onClick={() => setPlaying((v) => !v)}
-              aria-label={playing ? "Aylanishni to‘xtatish" : "Aylanishni davom ettirish"}
+              aria-label={playing ? tr("Aylanishni to‘xtatish") : tr("Aylanishni davom ettirish")}
               className="absolute bottom-7 right-6 z-20 hidden size-11 place-items-center rounded-full bg-[#071038cc] text-[#c8d4ff] ring-1 ring-[#ffffff33] transition hover:text-[#fff] lg:grid"
             >
               <svg aria-hidden viewBox="0 0 24 24" className="size-4.5" fill="currentColor">
@@ -237,12 +249,12 @@ export default function Showroom() {
       {/* Ishonch belgilari */}
       <div className="relative z-10 border-t border-[#82a5ff26] bg-[#02061c]">
         <ul className="mx-auto flex max-w-7xl flex-wrap items-center justify-center gap-x-8 gap-y-2 px-4 py-4 text-sm font-semibold text-[#b9c8f5] sm:justify-between sm:px-6">
-          <li className="flex items-center gap-2"><Bolt className="size-4 text-[#ffd21f]" /> To‘lovdan so‘ng tez faollashtirish</li>
-          <li className="flex items-center gap-2"><Shield className="size-4 text-[#34d399]" /> 100% ishonchli, kafolat bilan</li>
-          <li className="flex items-center gap-2"><Headset className="size-4 text-[#22d3ee]" /> 24/7 qo‘llab-quvvatlash</li>
+          <li className="flex items-center gap-2"><Bolt className="size-4 text-[#ffd21f]" />{" "}{tr("To‘lovdan so‘ng tez faollashtirish")}</li>
+          <li className="flex items-center gap-2"><Shield className="size-4 text-[#34d399]" />{" "}{tr("100% ishonchli, kafolat bilan")}</li>
+          <li className="flex items-center gap-2"><Headset className="size-4 text-[#22d3ee]" />{" "}{tr("24/7 qo‘llab-quvvatlash")}</li>
           <li>
             <Link href="/mahsulotlar" className="flex items-center gap-1.5 text-[#fff] hover:text-[#ffd21f]">
-              Barcha mahsulotlar <ArrowRight className="size-4" />
+              {tr("Barcha mahsulotlar")}{" "}<ArrowRight className="size-4" />
             </Link>
           </li>
         </ul>
@@ -266,7 +278,7 @@ function Arrow({ dir, onClick, className }: { dir: 1 | -1; onClick: () => void; 
   return (
     <button
       onClick={onClick}
-      aria-label={dir < 0 ? "Oldingi servis" : "Keyingi servis"}
+      aria-label={dir < 0 ? tr("Oldingi servis") : tr("Keyingi servis")}
       className={`absolute top-[43%] z-20 grid h-16 w-14 place-items-center drop-shadow-[0_0_10px_var(--c)] transition active:scale-90 ${className}`}
     >
       <svg viewBox="0 0 110 120" className="size-12">
@@ -331,7 +343,7 @@ function Dock({ groups, cat, onPick }: { groups: ShowGroup[]; cat: number; onPic
   }, [cat, n]);
 
   return (
-    <div ref={root} className="absolute bottom-3 left-1/2 z-20 h-[86px] w-[min(94vw,520px)] -translate-x-1/2" role="group" aria-label="Bo‘limlar">
+    <div ref={root} className="absolute bottom-3 left-1/2 z-20 h-[86px] w-[min(94vw,520px)] -translate-x-1/2" role="group" aria-label={tr("Bo‘limlar")}>
       <svg aria-hidden className="absolute inset-0 size-full overflow-visible">
         <defs>
           <linearGradient id="dockg" x1="0" y1="0" x2="0" y2="1">
@@ -347,9 +359,9 @@ function Dock({ groups, cat, onPick }: { groups: ShowGroup[]; cat: number; onPic
         <button
           key={gr.id}
           onClick={() => onPick(i)}
-          aria-label={gr.label}
+          aria-label={tr(gr.label)}
           aria-current={i === cat}
-          title={gr.label}
+          title={tr(gr.label)}
           className="absolute top-[26px] grid h-[54px] place-items-center text-[#c8d4ff] transition hover:text-[#fff]"
           style={{ left: `${(i / n) * 100}%`, width: `${100 / n}%`, opacity: i === cat ? 0 : 1 }}
         >

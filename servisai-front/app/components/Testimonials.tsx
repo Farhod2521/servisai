@@ -4,6 +4,7 @@ import { useRef } from "react";
 import { testimonials } from "./data";
 import SectionHeading from "./SectionHeading";
 import { ChevronLeft, ChevronRight, Star } from "./icons";
+import { tr } from "../lib/i18n";
 
 function Stars({ rating }: { rating: number }) {
   return (
@@ -34,11 +35,11 @@ export default function Testimonials() {
 
   return (
     <section className="mx-auto max-w-7xl px-4 pb-20 sm:px-6">
-      <SectionHeading badge="Foydalanuvchilar fikri" title="Mijozlarimiz biz haqimizda" />
+      <SectionHeading badge={tr("Foydalanuvchilar fikri")} title={tr("Mijozlarimiz biz haqimizda")} />
 
       <div className="relative mt-10">
         <button
-          aria-label="Oldingi"
+          aria-label={tr("Oldingi")}
           onClick={() => scroll(-1)}
           className="absolute -left-2 top-1/2 z-10 hidden size-10 -translate-y-1/2 place-items-center rounded-full bg-white shadow-md ring-1 ring-slate-100 hover:text-brand sm:grid"
         >
@@ -63,13 +64,13 @@ export default function Testimonials() {
                   <Stars rating={t.rating} />
                 </div>
               </div>
-              <blockquote className="mt-4 text-sm leading-relaxed text-muted">{t.text}</blockquote>
+              <blockquote className="mt-4 text-sm leading-relaxed text-muted">{tr(t.text)}</blockquote>
             </figure>
           ))}
         </div>
 
         <button
-          aria-label="Keyingi"
+          aria-label={tr("Keyingi")}
           onClick={() => scroll(1)}
           className="absolute -right-2 top-1/2 z-10 hidden size-10 -translate-y-1/2 place-items-center rounded-full bg-white shadow-md ring-1 ring-slate-100 hover:text-brand sm:grid"
         >

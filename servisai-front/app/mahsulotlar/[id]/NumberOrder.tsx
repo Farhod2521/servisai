@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Clock, Copy } from "../../components/icons";
 import { api, type OrderDetail } from "../../lib/api";
+import { tr, trServer } from "../../lib/i18n";
 
 const POLL_MS = 4000;
 
@@ -34,12 +35,12 @@ export default function NumberOrder({ order, onChange }: { order: OrderDetail; o
       return i < 0 ? { label: "", value: line } : { label: line.slice(0, i), value: line.slice(i + 2) };
     });
   const done = order.status === "completed";
-  const note = order.events.at(-1)?.note;
+  const note = trServer(order.events.at(-1)?.note ?? "");
 
   return (
     <div className="mt-5 rounded-2xl bg-emerald-50 p-4 text-sm text-emerald-900 ring-1 ring-emerald-100" aria-live="polite">
       <p className="font-bold">
-        {done ? `🎉 Buyurtma ${order.number} tayyor!` : rows.length ? "📱 Raqamingiz tayyor" : "⏳ Raqam olinmoqda..."}
+        {done ? tr("🎉 Buyurtma {0} tayyor!", order.number) : rows.length ? tr("📱 Raqamingiz tayyor") : tr("⏳ Raqam olinmoqda...")}
       </p>
       {rows.map((r) => (
         <CopyRow key={r.label} {...r} />
@@ -48,17 +49,17 @@ export default function NumberOrder({ order, onChange }: { order: OrderDetail; o
         <p className="mt-3 flex items-start gap-2 rounded-xl bg-white/70 px-3 py-2">
           <Clock className="mt-0.5 size-4 shrink-0 animate-pulse" />
           <span>
-            {rows.length ? "Raqamni Telegramga kiriting va kod so‘rang. Kod shu yerda chiqadi." : "Odatda 1 daqiqagacha davom etadi."}
+            {rows.length ? tr("Raqamni Telegramga kiriting va kod so‘rang. Kod shu yerda chiqadi.") : tr("Odatda 1 daqiqagacha davom etadi.")}
             {note && <span className="mt-1 block text-xs text-emerald-800/70">{note}</span>}
           </span>
         </p>
       )}
       <p className="mt-3 text-xs text-emerald-800/80">
-        Sahifani yopsangiz ham bo‘ladi: hammasi{" "}
+        {tr("Sahifani yopsangiz ham bo‘ladi: hammasi")}{" "}
         <Link href="/profil?tab=buyurtmalar" className="font-semibold underline">
-          Buyurtmalarim
+          {tr("Buyurtmalarim")}
         </Link>{" "}
-        bo‘limida saqlanadi.
+        {tr("bo‘limida saqlanadi.")}
       </p>
     </div>
   );
@@ -82,7 +83,7 @@ function CopyRow({ label, value }: { label: string; value: string }) {
         <span className="block break-all font-mono text-base font-bold text-slate-900">{value}</span>
       </span>
       <button onClick={copy} className="flex shrink-0 items-center gap-1.5 rounded-lg bg-brand px-3 py-2 text-xs font-semibold text-white hover:bg-brand-dark">
-        <Copy className="size-3.5" /> {copied ? "Nusxalandi ✓" : "Nusxalash"}
+        <Copy className="size-3.5" /> {copied ? tr("Nusxalandi ✓") : tr("Nusxalash")}
       </button>
     </div>
   );

@@ -1,6 +1,9 @@
+"use client";
+
 import { Brand } from "./Header";
 import { Clock, Instagram, Mail, Send, Youtube } from "./icons";
 import SupportLink from "./SupportLink";
+import { tr } from "../lib/i18n";
 
 const categories = [
   "AI Chatbotlar",
@@ -24,7 +27,7 @@ export default function Footer() {
         <div className="col-span-2 sm:col-span-1">
           <Brand />
           <p className="mt-4 max-w-56 text-sm text-muted">
-            Zamonaviy AI va premium servislar endi O‘zbekistonda.
+            {tr("Zamonaviy AI va premium servislar endi O‘zbekistonda.")}
           </p>
           <div className="mt-5 flex gap-3">
             <SupportLink
@@ -48,7 +51,7 @@ export default function Footer() {
               <a
                 key={s.label}
                 href={s.href}
-                aria-label={s.label}
+                aria-label={tr(s.label)}
                 className="grid size-9 place-items-center rounded-full bg-slate-100 text-slate-700 transition hover:bg-brand hover:text-white"
               >
                 {s.icon}
@@ -58,12 +61,12 @@ export default function Footer() {
         </div>
 
         <div>
-          <h4 className="font-semibold">Kategoriyalar</h4>
+          <h4 className="font-semibold">{tr("Kategoriyalar")}</h4>
           <ul className="mt-4 space-y-2.5 text-sm text-muted">
             {categories.map((c) => (
               <li key={c}>
                 <a href="#mahsulotlar" className="hover:text-brand">
-                  {c}
+                  {tr(c)}
                 </a>
               </li>
             ))}
@@ -71,12 +74,12 @@ export default function Footer() {
         </div>
 
         <div>
-          <h4 className="font-semibold">Foydali havolalar</h4>
+          <h4 className="font-semibold">{tr("Foydali havolalar")}</h4>
           <ul className="mt-4 space-y-2.5 text-sm text-muted">
             {usefulLinks.map((l) => (
               <li key={l.label}>
                 <a href={l.href} className="hover:text-brand">
-                  {l.label}
+                  {tr(l.label)}
                 </a>
               </li>
             ))}
@@ -84,7 +87,7 @@ export default function Footer() {
         </div>
 
         <div className="col-span-2 sm:col-span-1">
-          <h4 className="font-semibold">Aloqa</h4>
+          <h4 className="font-semibold">{tr("Aloqa")}</h4>
           <ul className="mt-4 space-y-3 text-sm text-muted">
             <li>
               <SupportLink className="flex items-center gap-3 hover:text-brand">
@@ -95,13 +98,13 @@ export default function Footer() {
               <Mail className="size-4 text-brand" /> info@servisai.uz
             </li>
             <li className="flex items-center gap-3">
-              <Clock className="size-4 text-brand" /> Har kuni 24/7
+              <Clock className="size-4 text-brand" />{" "}{tr("Har kuni 24/7")}
             </li>
           </ul>
         </div>
       </div>
       <p className="border-t border-slate-100 py-5 text-center text-xs text-muted">
-        © 2024 servisai.uz. Barcha huquqlar himoyalangan.
+        {tr("© 2024 servisai.uz. Barcha huquqlar himoyalangan.")}
       </p>
     </footer>
   );

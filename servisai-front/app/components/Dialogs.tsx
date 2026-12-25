@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { tr } from "../lib/i18n";
 
 /* Brauzerning oddiy confirm()/alert() oynalari o‘rniga sayt uslubidagi tasdiqlash oynasi va bildirishnomalar.
    Ishlatish:
@@ -94,11 +95,11 @@ export default function DialogProvider({ children }: { children: ReactNode }) {
             >
               {t.kind === "success" ? "✓" : t.kind === "error" ? "!" : "i"}
             </span>
-            <p className="flex-1 font-medium leading-snug">{t.text}</p>
+            <p className="flex-1 font-medium leading-snug">{tr(t.text)}</p>
             <button
               onClick={() => setToasts((list) => list.filter((x) => x.id !== t.id))}
               className="text-slate-400 transition hover:text-slate-700"
-              aria-label="Yopish"
+              aria-label={tr("Yopish")}
             >
               ✕
             </button>
@@ -138,7 +139,7 @@ function ConfirmModal({ options, onClose }: { options: ConfirmOptions; onClose: 
           <span className={`grid size-12 shrink-0 place-items-center rounded-2xl ring-8 ${tone.ring}`}>{tone.icon}</span>
           <div className="min-w-0 flex-1 pt-1">
             <h2 id="confirm-title" className="text-lg font-bold leading-snug">
-              {options.title}
+              {tr(options.title)}
             </h2>
             {options.message && <div className="mt-2 text-sm leading-relaxed text-slate-500">{options.message}</div>}
           </div>
@@ -148,14 +149,14 @@ function ConfirmModal({ options, onClose }: { options: ConfirmOptions; onClose: 
             onClick={() => onClose(false)}
             className="rounded-xl px-5 py-2.5 text-sm font-semibold text-slate-600 ring-1 ring-slate-200 transition hover:bg-slate-50"
           >
-            {options.cancelText ?? "Bekor qilish"}
+            {options.cancelText ?? tr("Bekor qilish")}
           </button>
           <button
             ref={okRef}
             onClick={() => onClose(true)}
             className={`rounded-xl px-5 py-2.5 text-sm font-semibold text-white shadow-md outline-none transition focus-visible:ring-4 ${tone.button}`}
           >
-            {options.confirmText ?? "Tasdiqlash"}
+            {options.confirmText ?? tr("Tasdiqlash")}
           </button>
         </div>
       </div>

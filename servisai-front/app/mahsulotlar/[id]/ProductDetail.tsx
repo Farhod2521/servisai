@@ -7,7 +7,8 @@ import { ArrowRight, Bolt, CheckCircle, ChevronRight, Clock, Headset, Shield, St
 import { useProducts } from "../../lib/products";
 import { badgeStyles, catalogCategories, discountPercent, durationText, formatCount, formatPrice, isSoldOut, periodText, productTypes, sellers, stockLabel, toCatalogProduct } from "../catalog-data";
 import Linkify from "../../components/Linkify";
-import BuyButton from "./BuyButton";
+import BuyButton from "./BuyButton";
+import { tr } from "../../lib/i18n";
 
 const OTHERS_SHOWN = 12;
 
@@ -29,7 +30,7 @@ export default function ProductDetail({ id, children }: { id: string; children: 
   if (error) {
     return (
       <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-16 text-center sm:px-6">
-        <p className="text-lg font-semibold">Ma’lumotni yuklab bo‘lmadi</p>
+        <p className="text-lg font-semibold">{tr("Ma’lumotni yuklab bo‘lmadi")}</p>
         <p className="mt-1 text-sm text-muted">{error}</p>
       </main>
     );
@@ -57,14 +58,14 @@ export default function ProductDetail({ id, children }: { id: string; children: 
 
   return (
     <>
-      <title>{`${p.name} — servisai.uz`}</title>
+      <title>{tr("{0} — servisai.uz", p.name)}</title>
       <meta name="description" content={p.description} />
 
       <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6">
         <nav className="flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
-          <Link href="/" className="hover:text-brand">Bosh sahifa</Link>
+          <Link href="/" className="hover:text-brand">{tr("Bosh sahifa")}</Link>
           <ChevronRight className="size-3" />
-          <Link href="/mahsulotlar" className="hover:text-brand">Servislar</Link>
+          <Link href="/mahsulotlar" className="hover:text-brand">{tr("Servislar")}</Link>
           <ChevronRight className="size-3" />
           <span className="text-slate-700">{p.name}</span>
         </nav>
@@ -86,11 +87,11 @@ export default function ProductDetail({ id, children }: { id: string; children: 
                   <div className="flex flex-wrap items-center gap-2">
                     {category && (
                       <span className="flex items-center gap-1.5 rounded-full bg-white px-3 py-1 text-xs font-medium text-slate-600 ring-1 ring-slate-200">
-                        {category.icon} {category.label}
+                        {category.icon} {tr(category.label)}
                       </span>
                     )}
-                    {badge && <span className={`rounded-full px-3 py-1 text-xs font-semibold ${badge.className}`}>{badge.label}</span>}
-                    {soldOut && <span className="rounded-full bg-slate-900 px-3 py-1 text-xs font-bold text-white">Tugagan</span>}
+                    {badge && <span className={`rounded-full px-3 py-1 text-xs font-semibold ${badge.className}`}>{tr(badge.label)}</span>}
+                    {soldOut && <span className="rounded-full bg-slate-900 px-3 py-1 text-xs font-bold text-white">{tr("Tugagan")}</span>}
                   </div>
                   <h1 className="mt-3 text-3xl font-extrabold tracking-tight sm:text-4xl">{p.name}</h1>
                   {(p.rating !== undefined || p.sold_count > 0) && (
@@ -100,7 +101,7 @@ export default function ProductDetail({ id, children }: { id: string; children: 
                           <Star className="size-4 text-amber-400" /> {p.rating.toFixed(1)}
                         </span>
                       )}
-                      {p.sold_count > 0 && <span>({formatCount(p.sold_count)} ta sotib olingan)</span>}
+                      {p.sold_count > 0 && <span>{tr("({0} ta sotib olingan)", formatCount(p.sold_count))}</span>}
                     </div>
                   )}
                 </div>
@@ -123,11 +124,11 @@ export default function ProductDetail({ id, children }: { id: string; children: 
               <section className="order-3 rounded-[2rem] bg-white p-6 shadow-sm ring-1 ring-slate-100 sm:p-8">
                 <div className="flex items-end justify-between gap-3">
                   <div>
-                    <h2 className="text-2xl font-bold">Nimalar kiradi?</h2>
-                    <p className="mt-1 text-sm text-slate-500">{isNumber ? "Raqam bilan birga" : "Obuna bilan birga beriladigan imkoniyatlar"}</p>
+                    <h2 className="text-2xl font-bold">{tr("Nimalar kiradi?")}</h2>
+                    <p className="mt-1 text-sm text-slate-500">{isNumber ? tr("Raqam bilan birga") : tr("Obuna bilan birga beriladigan imkoniyatlar")}</p>
                   </div>
                   <span className="hidden rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700 sm:inline">
-                    {p.features.length} ta imkoniyat
+                    {tr("{0} ta imkoniyat", p.features.length)}
                   </span>
                 </div>
                 <ul className="mt-6 grid gap-3 sm:grid-cols-2">
@@ -144,9 +145,9 @@ export default function ProductDetail({ id, children }: { id: string; children: 
             {p.notes.trim() && (
               <section className="order-3 rounded-[2rem] bg-amber-50/70 p-6 ring-1 ring-amber-100 sm:p-8">
                 <h2 className="flex items-center gap-2 text-xl font-bold text-amber-950">
-                  <span className="grid size-9 place-items-center rounded-xl bg-amber-100 text-lg">⚠️</span> Muhim ma’lumot
+                  <span className="grid size-9 place-items-center rounded-xl bg-amber-100 text-lg">⚠️</span>{" "}{tr("Muhim ma’lumot")}
                 </h2>
-                <p className="mt-1 text-sm text-amber-900/70">Sotib olishdan oldin diqqat bilan o‘qing</p>
+                <p className="mt-1 text-sm text-amber-900/70">{tr("Sotib olishdan oldin diqqat bilan o‘qing")}</p>
                 <ul className="mt-5 space-y-3">
                   {p.notes
                     .split("\n")
@@ -163,9 +164,9 @@ export default function ProductDetail({ id, children }: { id: string; children: 
 
             <ul className="order-3 grid gap-3 sm:grid-cols-3">
               {[
-                { icon: Bolt, tone: "bg-violet-50 text-violet-500", title: "Tez faollashtirish", text: isNumber ? "Raqam va kod avtomatik beriladi" : isFragment ? "Bir necha soniyada avtomatik yuboriladi" : "To‘lovdan so‘ng operator tezda faollashtiradi" },
-                { icon: Shield, tone: "bg-emerald-50 text-emerald-500", title: "100% ishonchli", text: isNumber ? "Raqam berilmasa pul hisobingizga qaytadi" : isFragment ? "Rasmiy Fragment orqali; yuborilmasa pul qaytadi" : "Muammo bo‘lsa pul hisobingizga qaytadi" },
-                { icon: Headset, tone: "bg-sky-50 text-sky-500", title: "24/7 yordam", text: "Savollaringizga istalgan vaqtda javob" },
+                { icon: Bolt, tone: "bg-violet-50 text-violet-500", title: tr("Tez faollashtirish"), text: isNumber ? tr("Raqam va kod avtomatik beriladi") : isFragment ? tr("Bir necha soniyada avtomatik yuboriladi") : tr("To‘lovdan so‘ng operator tezda faollashtiradi") },
+                { icon: Shield, tone: "bg-emerald-50 text-emerald-500", title: tr("100% ishonchli"), text: isNumber ? tr("Raqam berilmasa pul hisobingizga qaytadi") : isFragment ? tr("Rasmiy Fragment orqali; yuborilmasa pul qaytadi") : tr("Muammo bo‘lsa pul hisobingizga qaytadi") },
+                { icon: Headset, tone: "bg-sky-50 text-sky-500", title: tr("24/7 yordam"), text: tr("Savollaringizga istalgan vaqtda javob") },
               ].map(({ icon: Icon, tone, title, text }) => (
                 <li key={title} className="flex gap-3 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-100">
                   <span className={`grid size-10 shrink-0 place-items-center rounded-xl ${tone}`}>
@@ -189,8 +190,8 @@ export default function ProductDetail({ id, children }: { id: string; children: 
             >
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  {p.old_price && <p className="text-sm text-slate-400 line-through decoration-rose-400">{formatPrice(p.old_price)} so‘m</p>}
-                  <p className="text-[2rem] font-extrabold leading-tight tracking-tight">{formatPrice(p.price)} so‘m</p>
+                  {p.old_price && <p className="text-sm text-slate-400 line-through decoration-rose-400">{tr("{0} so‘m", formatPrice(p.old_price))}</p>}
+                  <p className="text-[2rem] font-extrabold leading-tight tracking-tight">{tr("{0} so‘m", formatPrice(p.price))}</p>
                   <p className="text-sm text-slate-500">{periodText(p.durations[0], p.duration_unit)}</p>
                 </div>
                 {discount > 0 && (
@@ -200,7 +201,7 @@ export default function ProductDetail({ id, children }: { id: string; children: 
 
               <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-5">
                 <div>
-                  <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">{isNumber || isFragment ? "Miqdori" : "Obuna muddati"}</p>
+                  <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">{isNumber || isFragment ? tr("Miqdori") : tr("Obuna muddati")}</p>
                   <div className="mt-2 flex flex-wrap gap-2">
                     {p.durations.map((d) => (
                       <span key={d} className="rounded-xl bg-brand-soft px-4 py-2 text-sm font-semibold text-brand ring-2 ring-brand">
@@ -231,8 +232,8 @@ export default function ProductDetail({ id, children }: { id: string; children: 
               >
                 {p.instant_delivery ? <Bolt className="size-5 shrink-0" /> : <Clock className="size-5 shrink-0" />}
                 <span>
-                  <span className="block text-xs opacity-75">Yetkazib berish</span>
-                  <span className="font-semibold">{p.instant_delivery ? "Darhol — xariddan so‘ng avtomatik" : p.delivery_time}</span>
+                  <span className="block text-xs opacity-75">{tr("Yetkazib berish")}</span>
+                  <span className="font-semibold">{p.instant_delivery ? tr("Darhol — xariddan so‘ng avtomatik") : p.delivery_time}</span>
                 </span>
               </div>
 
@@ -242,12 +243,12 @@ export default function ProductDetail({ id, children }: { id: string; children: 
                     aria-disabled="true"
                     className="mt-6 flex w-full cursor-not-allowed items-center justify-center rounded-xl bg-slate-800 py-3.5 text-sm font-semibold text-white/90"
                   >
-                    Hozircha tugagan
+                    {tr("Hozircha tugagan")}
                   </span>
                   <p className="mt-3 text-center text-xs text-slate-500">
-                    Tez orada qayta sotuvga chiqadi.{" "}
+                    {tr("Tez orada qayta sotuvga chiqadi.")}{" "}
                     <a href="https://t.me/Servisaiuz" target="_blank" rel="noopener noreferrer" className="font-semibold text-slate-700 underline">
-                      Admin bilan bog‘lanish
+                      {tr("Admin bilan bog‘lanish")}
                     </a>
                   </p>
                 </>
@@ -263,7 +264,7 @@ export default function ProductDetail({ id, children }: { id: string; children: 
                     fixedQuantity={p.fixed_quantity}
                     liveNumber={isNumber}
                   />
-                  <p className="mt-3 text-center text-xs text-slate-500">To‘lov hisobingizdan yechiladi · Hisobni karta orqali to‘ldirasiz</p>
+                  <p className="mt-3 text-center text-xs text-slate-500">{tr("To‘lov hisobingizdan yechiladi · Hisobni karta orqali to‘ldirasiz")}</p>
                 </div>
               )}
             </div>
@@ -276,9 +277,9 @@ export default function ProductDetail({ id, children }: { id: string; children: 
       {others.length > 0 && (
         <section className="mx-auto w-full max-w-7xl px-4 pb-16 sm:px-6">
           <div className="flex items-end justify-between gap-4">
-            <h2 className="text-2xl font-bold">Boshqa servislar</h2>
+            <h2 className="text-2xl font-bold">{tr("Boshqa servislar")}</h2>
             <Link href="/mahsulotlar" className="flex items-center gap-1 text-sm font-semibold text-brand hover:underline">
-              Barchasi <ArrowRight className="size-4" />
+              {tr("Barchasi")}{" "}<ArrowRight className="size-4" />
             </Link>
           </div>
           <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -294,7 +295,7 @@ export default function ProductDetail({ id, children }: { id: string; children: 
                 <div className="min-w-0 flex-1">
                   <p className="font-bold">{o.name}</p>
                   <p className="text-sm text-slate-500">
-                    {isSoldOut(o) ? "Tugagan" : `${formatPrice(o.price)} so‘m / ${durationText(o.durations[0], o.duration_unit)}`}
+                    {isSoldOut(o) ? tr("Tugagan") : tr("{0} so‘m / {1}", formatPrice(o.price), durationText(o.durations[0], o.duration_unit))}
                   </p>
                 </div>
                 <ChevronRight className="size-5 text-slate-400" />

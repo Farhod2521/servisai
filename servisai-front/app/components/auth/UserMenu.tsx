@@ -6,6 +6,7 @@ import type { User } from "../../lib/api";
 import { formatPrice } from "../../mahsulotlar/catalog-data";
 import { Gift, History, LogOut, Receipt, Shield, UserIcon, Wallet } from "../icons";
 import { useAuth } from "./AuthProvider";
+import { tr } from "../../lib/i18n";
 
 export function Avatar({
   user,
@@ -37,7 +38,7 @@ export const accountLinks = [
 
 /** Adminlar uchun menyuga "Admin panel" ham qo‘shiladi */
 export const accountLinksFor = (user: User) =>
-  user.is_admin ? [...accountLinks, { href: "/admin", label: "Admin panel", icon: Shield }] : accountLinks;
+  user.is_admin ? [...accountLinks, { href: "/admin", label: tr("Admin panel"), icon: Shield }] : accountLinks;
 
 /** Headerdagi "Tizimga kirish" tugmasi yoki kirgan foydalanuvchi menyusi */
 export default function UserMenu() {
@@ -60,7 +61,7 @@ export default function UserMenu() {
         onClick={() => openLogin()}
         className="hidden whitespace-nowrap rounded-lg bg-brand px-5 py-2.5 text-sm font-semibold text-white shadow-md shadow-blue-600/25 transition hover:bg-brand-dark sm:inline-block"
       >
-        Tizimga kirish
+        {tr("Tizimga kirish")}
       </button>
     );
   }
@@ -87,8 +88,8 @@ export default function UserMenu() {
               onClick={() => setOpen(false)}
               className="mt-2 flex items-center justify-between rounded-lg bg-brand-soft px-3 py-2 text-xs font-semibold text-brand"
             >
-              <span>Balans</span>
-              <span>{formatPrice(user.balance)} so‘m</span>
+              <span>{tr("Balans")}</span>
+              <span>{tr("{0} so‘m", formatPrice(user.balance))}</span>
             </Link>
           </div>
           {accountLinksFor(user).map(({ href, label, icon: Icon }) => (
@@ -98,7 +99,7 @@ export default function UserMenu() {
               onClick={() => setOpen(false)}
               className="flex items-center gap-3 px-4 py-2.5 text-sm text-slate-700 hover:bg-brand-soft hover:text-brand"
             >
-              <Icon className="size-4.5" /> {label}
+              <Icon className="size-4.5" /> {tr(label)}
             </Link>
           ))}
           <button
@@ -108,7 +109,7 @@ export default function UserMenu() {
             }}
             className="flex w-full items-center gap-3 border-t border-slate-100 px-4 py-2.5 text-sm text-rose-600 hover:bg-rose-50"
           >
-            <LogOut className="size-4.5" /> Chiqish
+            <LogOut className="size-4.5" />{" "}{tr("Chiqish")}
           </button>
         </div>
       )}

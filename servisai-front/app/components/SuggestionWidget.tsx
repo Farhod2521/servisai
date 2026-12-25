@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, formatDate, type Suggestion } from "../lib/api";
 import { useAuth } from "./auth/AuthProvider";
-import { Close, Lightbulb, MessageIcon, Send } from "./icons";
+import { Close, Lightbulb, MessageIcon, Send } from "./icons";
+import { tr } from "../lib/i18n";
 
 const MINIMIZED_KEY = "servisai_suggest_minimized";
 const OPEN_DELAY_MS = 2500;
@@ -92,7 +93,7 @@ export default function SuggestionWidget() {
   const send = () => {
     const value = text.trim();
     if (value.length < 3) {
-      setError("Taklifingizni bir necha so‘z bilan yozing");
+      setError(tr("Taklifingizni bir necha so‘z bilan yozing"));
       return;
     }
     // Javobni kimga yuborishni bilishimiz uchun avval kirish kerak (Telegram orqali)
@@ -111,10 +112,10 @@ export default function SuggestionWidget() {
     return (
       <button
         onClick={expand}
-        aria-label="Taklif qoldirish"
+        aria-label={tr("Taklif qoldirish")}
         className="fixed bottom-4 right-4 z-[60] flex items-center gap-2 rounded-full bg-gradient-to-r from-brand to-violet-600 p-3.5 text-sm font-semibold text-white shadow-xl shadow-blue-600/30 transition hover:scale-105 sm:bottom-5 sm:right-5 sm:py-3 sm:pl-4 sm:pr-5"
       >
-        <Lightbulb className="size-5" /> <span className="hidden sm:inline">Taklif</span>
+        <Lightbulb className="size-5" /> <span className="hidden sm:inline">{tr("Taklif")}</span>
         {unseen > 0 && (
           <span className="absolute -right-1 -top-1 grid size-5 place-items-center rounded-full bg-rose-500 text-[11px] font-bold ring-2 ring-white">
             {unseen}
@@ -134,7 +135,7 @@ export default function SuggestionWidget() {
         <div aria-hidden className="absolute -right-8 -top-10 size-32 rounded-full bg-white/15 blur-2xl" />
         <button
           onClick={minimize}
-          aria-label="Yopish"
+          aria-label={tr("Yopish")}
           className="absolute right-3 top-3 grid size-8 place-items-center rounded-full bg-white/15 transition hover:bg-white/25"
         >
           <Close className="size-4" />
@@ -143,18 +144,18 @@ export default function SuggestionWidget() {
           <Lightbulb className="size-6" />
         </span>
         <h2 id="suggest-title" className="mt-3 text-lg font-bold">
-          Taklifingizni qoldiring
+          {tr("Taklifingizni qoldiring")}
         </h2>
-        <p className="mt-1 text-sm text-white/85">Biz uchun bu juda muhim! Yana qaysi servislarni qo‘shaylik?</p>
+        <p className="mt-1 text-sm text-white/85">{tr("Biz uchun bu juda muhim! Yana qaysi servislarni qo‘shaylik?")}</p>
       </div>
 
       <div className="space-y-3 p-4">
         {sent ? (
           <div className="rounded-2xl bg-emerald-50 p-4 text-sm text-emerald-800">
-            <p className="font-semibold">🎉 Rahmat! Taklifingiz yuborildi.</p>
-            <p className="mt-1 text-emerald-700/80">Javobni shu yerda va Telegram botda olasiz.</p>
+            <p className="font-semibold">{tr("🎉 Rahmat! Taklifingiz yuborildi.")}</p>
+            <p className="mt-1 text-emerald-700/80">{tr("Javobni shu yerda va Telegram botda olasiz.")}</p>
             <button onClick={() => setSent(false)} className="mt-2 font-semibold text-emerald-700 underline">
-              Yana yozish
+              {tr("Yana yozish")}
             </button>
           </div>
         ) : (
@@ -179,7 +180,7 @@ export default function SuggestionWidget() {
               }}
               rows={3}
               maxLength={2000}
-              placeholder="Masalan: Midjourney va Netflix qo‘shsangiz zo‘r bo‘lardi…"
+              placeholder={tr("Masalan: Midjourney va Netflix qo‘shsangiz zo‘r bo‘lardi…")}
               className="w-full resize-none rounded-2xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none transition focus:border-brand focus:ring-4 focus:ring-brand/10"
             />
             {error && <p className="rounded-xl bg-rose-50 px-3 py-2 text-xs text-rose-600">{error}</p>}
@@ -188,7 +189,7 @@ export default function SuggestionWidget() {
               disabled={sending}
               className="flex w-full items-center justify-center gap-2 rounded-2xl bg-brand py-3 text-sm font-semibold text-white shadow-md shadow-blue-600/25 transition hover:bg-brand-dark disabled:opacity-60"
             >
-              <Send className="size-4" /> {sending ? "Yuborilmoqda..." : user ? "Yuborish" : "Telegram orqali kirib yuborish"}
+              <Send className="size-4" /> {sending ? tr("Yuborilmoqda...") : user ? tr("Yuborish") : tr("Telegram orqali kirib yuborish")}
             </button>
           </>
         )}
@@ -200,23 +201,23 @@ export default function SuggestionWidget() {
               className="flex w-full items-center justify-between text-sm font-semibold text-slate-700"
             >
               <span className="flex items-center gap-2">
-                <MessageIcon className="size-4 text-brand" /> Mening takliflarim ({mine.length})
+                <MessageIcon className="size-4 text-brand" />{" "}{tr("Mening takliflarim ({0})", mine.length)}
               </span>
-              {unseen > 0 && <span className="rounded-full bg-rose-500 px-2 py-0.5 text-[11px] font-bold text-white">{unseen} ta javob</span>}
+              {unseen > 0 && <span className="rounded-full bg-rose-500 px-2 py-0.5 text-[11px] font-bold text-white">{tr("{0} ta javob", unseen)}</span>}
             </button>
             {showMine && (
               <ul className="mt-3 max-h-56 space-y-2 overflow-y-auto pr-1">
                 {mine.map((s) => (
                   <li key={s.id} className="rounded-2xl bg-slate-50 p-3 text-sm">
-                    <p className="text-slate-700">{s.text}</p>
+                    <p className="text-slate-700">{tr(s.text)}</p>
                     <p className="mt-1 text-[11px] text-slate-400">{formatDate(s.created_at)}</p>
                     {s.reply ? (
                       <div className="mt-2 rounded-xl bg-white p-2.5 ring-1 ring-brand/15">
-                        <p className="text-[11px] font-semibold uppercase tracking-wider text-brand">Javob</p>
+                        <p className="text-[11px] font-semibold uppercase tracking-wider text-brand">{tr("Javob")}</p>
                         <p className="mt-0.5 whitespace-pre-wrap text-slate-700">{s.reply}</p>
                       </div>
                     ) : (
-                      <p className="mt-1.5 text-xs text-amber-600">⏳ Javob kutilmoqda</p>
+                      <p className="mt-1.5 text-xs text-amber-600">{tr("⏳ Javob kutilmoqda")}</p>
                     )}
                   </li>
                 ))}

@@ -6,8 +6,10 @@ import { useState } from "react";
 import { useAuth } from "./auth/AuthProvider";
 import UserMenu, { accountLinksFor } from "./auth/UserMenu";
 import { Cart, Close, LogOut, Menu, Search } from "./icons";
+import LangSwitch from "./LangSwitch";
 import LogoMark from "./LogoMark";
 import ThemeToggle from "./ThemeToggle";
+import { tr } from "../lib/i18n";
 
 const links = [
   { href: "/", label: "Bosh sahifa" },
@@ -21,7 +23,7 @@ export function Brand() {
   return (
     <Link
       href="/"
-      aria-label="servisai.uz — bosh sahifa"
+      aria-label={tr("servisai.uz — bosh sahifa")}
       className="flex shrink-0 items-center gap-1.5"
     >
       <LogoMark className="h-9 w-auto" preload />
@@ -54,7 +56,7 @@ export default function Header({ search, cartCount = 0 }: HeaderProps) {
         type="search"
         value={search.value}
         onChange={(e) => search.onChange(e.target.value)}
-        placeholder="Kerakli servisni qidiring... (ChatGPT, Claude, CapCut, Gemini va hkz)"
+        placeholder={tr("Kerakli servisni qidiring... (ChatGPT, Claude, CapCut, Gemini va hkz)")}
         className="h-11 w-full rounded-xl border border-slate-200 bg-white pl-10 pr-4 text-sm outline-none transition placeholder:text-slate-400 focus:border-brand focus:ring-4 focus:ring-brand/10"
       />
     </label>
@@ -62,7 +64,7 @@ export default function Header({ search, cartCount = 0 }: HeaderProps) {
 
   return (
     <header className="sticky top-0 z-50 border-b border-slate-100 bg-white/90 backdrop-blur-md">
-      <div className="mx-auto flex h-16 max-w-[1440px] items-center justify-between gap-4 px-4 sm:px-6">
+      <div className="mx-auto flex h-16 max-w-[1440px] items-center justify-between gap-2 px-4 sm:gap-4 sm:px-6">
         <Brand />
 
         <nav className="hidden items-center gap-1 lg:flex">
@@ -76,7 +78,7 @@ export default function Header({ search, cartCount = 0 }: HeaderProps) {
                   : "text-slate-700 hover:text-brand"
               }`}
             >
-              {l.label}
+              {tr(l.label)}
             </Link>
           ))}
         </nav>
@@ -85,19 +87,20 @@ export default function Header({ search, cartCount = 0 }: HeaderProps) {
           <div className="hidden max-w-md flex-1 xl:block">{searchInput}</div>
         )}
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-0.5 sm:gap-2">
           {!search && (
             <Link
               href="/mahsulotlar"
-              aria-label="Qidirish"
-              className="grid size-10 place-items-center rounded-lg text-slate-700 hover:bg-slate-100"
+              aria-label={tr("Qidirish")}
+              className="grid size-10 place-items-center rounded-lg text-slate-700 hover:bg-slate-100 max-[399px]:hidden"
             >
               <Search className="size-5" />
             </Link>
           )}
+          <LangSwitch />
           <ThemeToggle className="hidden sm:grid" />
           <button
-            aria-label="Savat"
+            aria-label={tr("Savat")}
             className="relative grid size-10 place-items-center rounded-lg text-brand hover:bg-slate-100"
           >
             <Cart className="size-5" />
@@ -109,7 +112,7 @@ export default function Header({ search, cartCount = 0 }: HeaderProps) {
           </button>
           <UserMenu />
           <button
-            aria-label="Menyu"
+            aria-label={tr("Menyu")}
             onClick={() => setOpen((v) => !v)}
             className="grid size-10 place-items-center rounded-lg text-slate-700 hover:bg-slate-100 lg:hidden"
           >
@@ -138,7 +141,7 @@ export default function Header({ search, cartCount = 0 }: HeaderProps) {
                   : "text-slate-700"
               }`}
             >
-              {l.label}
+              {tr(l.label)}
             </Link>
           ))}
           <div className="mt-2 border-t border-slate-100 pt-2">
@@ -152,7 +155,7 @@ export default function Header({ search, cartCount = 0 }: HeaderProps) {
                     onClick={() => setOpen(false)}
                     className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-slate-700 hover:bg-brand-soft hover:text-brand"
                   >
-                    <Icon className="size-4.5" /> {label}
+                    <Icon className="size-4.5" /> {tr(label)}
                   </Link>
                 ))}
                 <button
@@ -162,7 +165,7 @@ export default function Header({ search, cartCount = 0 }: HeaderProps) {
                   }}
                   className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-rose-600 hover:bg-rose-50"
                 >
-                  <LogOut className="size-4.5" /> Chiqish
+                  <LogOut className="size-4.5" />{" "}{tr("Chiqish")}
                 </button>
               </>
             ) : (
@@ -173,7 +176,7 @@ export default function Header({ search, cartCount = 0 }: HeaderProps) {
                 }}
                 className="w-full rounded-lg bg-brand px-3 py-2.5 text-center text-sm font-semibold text-white"
               >
-                Tizimga kirish
+                {tr("Tizimga kirish")}
               </button>
             )}
           </div>

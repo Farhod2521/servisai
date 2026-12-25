@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { api, type AuthConfig, type TelegramInit, type TelegramStatus, type TokenResponse, type User, refStore } from "../../lib/api";
 import { Close, Send } from "../icons";
 import LogoMark from "../LogoMark";
-import { useAuth } from "./AuthProvider";
+import { useAuth } from "./AuthProvider";
+import { tr } from "../../lib/i18n";
 
 type GoogleId = {
   initialize: (o: { client_id: string; callback: (r: { credential: string }) => void; ux_mode?: string }) => void;
@@ -30,7 +31,7 @@ function loadGoogleScript() {
       document.head.appendChild(script);
     }
     script.addEventListener("load", () => resolve());
-    script.addEventListener("error", () => reject(new Error("Google skriptini yuklab bo‘lmadi")));
+    script.addEventListener("error", () => reject(new Error(tr("Google skriptini yuklab bo‘lmadi"))));
   });
 }
 
@@ -53,7 +54,7 @@ export default function LoginModal({ link, onClose, onSuccess }: Props) {
   useEffect(() => {
     api<AuthConfig>("/auth/config")
       .then(setConfig)
-      .catch(() => setError("Server bilan aloqa yo‘q. Keyinroq urinib ko‘ring."));
+      .catch(() => setError(tr("Server bilan aloqa yo‘q. Keyinroq urinib ko‘ring.")));
   }, []);
 
   useEffect(() => {
@@ -132,7 +133,7 @@ export default function LoginModal({ link, onClose, onSuccess }: Props) {
         }
         if (res.status !== "pending") {
           setTelegram(null);
-          setError(res.detail ?? "Kirish amalga oshmadi");
+          setError(res.detail ?? tr("Kirish amalga oshmadi"));
           return;
         }
       } catch {
@@ -175,7 +176,7 @@ export default function LoginModal({ link, onClose, onSuccess }: Props) {
       >
         <button
           onClick={onClose}
-          aria-label="Yopish"
+          aria-label={tr("Yopish")}
           className="absolute right-4 top-4 grid size-9 place-items-center rounded-full text-slate-500 hover:bg-slate-100"
         >
           <Close className="size-5" />
@@ -184,12 +185,12 @@ export default function LoginModal({ link, onClose, onSuccess }: Props) {
         <div className="flex flex-col items-center text-center">
           <LogoMark className="h-14 w-auto" />
           <h2 id="login-title" className="mt-4 text-2xl font-bold">
-            {link ? "Hisobni ulash" : "Tizimga kirish"}
+            {link ? tr("Hisobni ulash") : tr("Tizimga kirish")}
           </h2>
           <p className="mt-1.5 text-sm text-slate-500">
             {link
-              ? "Profilingizga qo‘shimcha kirish usulini ulang"
-              : "Hisobingiz bo‘lmasa, avtomatik ro‘yxatdan o‘tasiz"}
+              ? tr("Profilingizga qo‘shimcha kirish usulini ulang")
+              : tr("Hisobingiz bo‘lmasa, avtomatik ro‘yxatdan o‘tasiz")}
           </p>
         </div>
 
@@ -214,7 +215,7 @@ export default function LoginModal({ link, onClose, onSuccess }: Props) {
               className="flex h-11 w-full items-center justify-center gap-2.5 rounded-full bg-[#229ED9] text-sm font-semibold text-white shadow-md shadow-sky-500/25 transition hover:bg-[#1c8cc2] disabled:bg-slate-200 disabled:text-slate-400 disabled:shadow-none"
             >
               <Send className="size-4.5" />
-              {config.telegram_bot_username ? "Telegram bot orqali kirish" : "Telegram orqali kirish sozlanmagan"}
+              {config.telegram_bot_username ? tr("Telegram bot orqali kirish") : tr("Telegram orqali kirish sozlanmagan")}
             </button>
           )}
         </div>
@@ -222,10 +223,10 @@ export default function LoginModal({ link, onClose, onSuccess }: Props) {
         {telegram && (
           <div className="mt-5 rounded-2xl bg-sky-50 p-4 text-sm text-sky-900">
             <div className="flex items-center gap-2 font-semibold">
-              <span className="size-2 animate-ping rounded-full bg-sky-500" /> Telegramda tasdiqlash kutilmoqda...
+              <span className="size-2 animate-ping rounded-full bg-sky-500" />{" "}{tr("Telegramda tasdiqlash kutilmoqda...")}
             </div>
             <p className="mt-1.5 text-sky-800/80">
-              Botda <b>START</b> tugmasini bosing — sahifa avtomatik yangilanadi.
+              {tr("Botda")}{" "}<b>START</b>{" "}{tr("tugmasini bosing — sahifa avtomatik yangilanadi.")}
             </p>
             <a
               href={telegram.bot_url}
@@ -233,7 +234,7 @@ export default function LoginModal({ link, onClose, onSuccess }: Props) {
               rel="noopener noreferrer"
               className="mt-3 inline-flex items-center gap-1.5 font-semibold text-sky-700 underline underline-offset-2"
             >
-              Bot ochilmadimi? Bu yerni bosing
+              {tr("Bot ochilmadimi? Bu yerni bosing")}
             </a>
           </div>
         )}
@@ -241,7 +242,7 @@ export default function LoginModal({ link, onClose, onSuccess }: Props) {
         {error && <p className="mt-4 rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-600">{error}</p>}
 
         <p className="mt-6 text-center text-xs leading-relaxed text-slate-400">
-          Davom etish orqali siz foydalanish shartlari va maxfiylik siyosatiga rozilik bildirasiz.
+          {tr("Davom etish orqali siz foydalanish shartlari va maxfiylik siyosatiga rozilik bildirasiz.")}
         </p>
       </div>
     </div>

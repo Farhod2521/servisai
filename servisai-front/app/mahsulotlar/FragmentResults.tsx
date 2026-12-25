@@ -7,6 +7,7 @@ import { useSupport } from "../components/SupportLink";
 import { Clock, Close, Heart, Send, Wallet } from "../components/icons";
 import { api, ApiError, type OrderDetail } from "../lib/api";
 import { formatPrice } from "./catalog-data";
+import { tr, trUnit } from "../lib/i18n";
 
 // Fragment bozori (username, +888 raqam, sovg‘alar): Mahsulotlar sahifasidagi alohida bo‘lim.
 // Narxlar jonli — fragment.com dan backend orqali olinadi, so‘mda ko‘rsatiladi.
@@ -103,8 +104,8 @@ function left(iso: string | null): string | null {
   if (!Number.isFinite(ms) || ms <= 0) return null;
   const h = Math.floor(ms / 3.6e6);
   return h >= 24
-    ? `${Math.floor(h / 24)} kun ${h % 24} soat`
-    : `${h} soat ${Math.floor((ms % 3.6e6) / 6e4)} daq`;
+    ? `${trUnit(Math.floor(h / 24), "kun")} ${trUnit(h % 24, "soat")}`
+    : `${trUnit(h, "soat")} ${trUnit(Math.floor((ms % 3.6e6) / 6e4), "daq")}`;
 }
 
 const shownName = (it: Item) =>
@@ -201,7 +202,7 @@ export default function FragmentResults({
     }
   };
 
-  const type = FRAGMENT_KINDS.find((k) => k.id === kind)!.type;
+  const type = tr(FRAGMENT_KINDS.find((k) => k.id === kind)!.type);
   const gridCols =
     kind === "gift"
       ? "grid-cols-2 sm:grid-cols-3 xl:grid-cols-4"
@@ -211,8 +212,7 @@ export default function FragmentResults({
     <>
       {filter === "auction" && (
         <p className="mt-4 rounded-xl bg-amber-50 px-3.5 py-2.5 text-xs text-amber-900 ring-1 ring-amber-100">
-          ⏳ Auksiondagi elementlar narxi stavkalar bilan o‘zgarib turadi —
-          ularni sotib olish uchun admin bilan kelishiladi.
+          {tr("⏳ Auksiondagi elementlar narxi stavkalar bilan o‘zgarib turadi — ularni sotib olish uchun admin bilan kelishiladi.")}
         </p>
       )}
 
@@ -264,8 +264,8 @@ export default function FragmentResults({
       {!loading && !error && shown.length === 0 && (
         <div className="mt-4 rounded-2xl bg-white p-8 text-center text-sm text-slate-500 ring-1 ring-slate-100">
           {onlyFavs
-            ? "Sevimlilar ro‘yxati bo‘sh — kartadagi ♡ ni bosing"
-            : "Hech narsa topilmadi — boshqa so‘z bilan qidirib ko‘ring"}
+            ? tr("Sevimlilar ro‘yxati bo‘sh — kartadagi ♡ ni bosing")
+            : tr("Hech narsa topilmadi — boshqa so‘z bilan qidirib ko‘ring")}
         </div>
       )}
       {data?.next_offset && items.length > 0 && !onlyFavs && (
@@ -275,7 +275,7 @@ export default function FragmentResults({
             disabled={more}
             className="rounded-xl bg-white px-5 py-2.5 text-sm font-semibold text-slate-700 ring-1 ring-slate-200 transition hover:text-amber-700 hover:ring-amber-300 disabled:opacity-60"
           >
-            {more ? "Yuklanmoqda…" : "Yana ko‘rsatish"}
+            {more ? tr("Yuklanmoqda…") : tr("Yana ko‘rsatish")}
           </button>
         </div>
       )}
@@ -283,10 +283,10 @@ export default function FragmentResults({
       {/* Qanday ishlaydi */}
       <div className="mt-8 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {[
-          ["1", "Tanlang", "Sotuvdagi username, raqam yoki sovg‘ani"],
-          ["2", "To‘lang", "Narx so‘mda — balansingizdan yechiladi"],
-          ["3", "Hamyon", "TON hamyoningiz manzilini (Tonkeeper) yozing"],
-          ["4", "Oling", "Admin Fragment’da olib, sizga o‘tkazadi"],
+          ["1", tr("Tanlang"), tr("Sotuvdagi username, raqam yoki sovg‘ani")],
+          ["2", tr("To‘lang"), tr("Narx so‘mda — balansingizdan yechiladi")],
+          ["3", tr("Hamyon"), tr("TON hamyoningiz manzilini (Tonkeeper) yozing")],
+          ["4", tr("Oling"), tr("Admin Fragment’da olib, sizga o‘tkazadi")],
         ].map(([n, t, d]) => (
           <div
             key={n}
@@ -317,7 +317,7 @@ type CardProps = {
 
 function StatusPill({ status }: { status: string | null }) {
   if (!status) return null;
-  const label = STATUS[status.toLowerCase()] ?? status;
+  const label = tr(STATUS[status.toLowerCase()] ?? status);
   const tone =
     label === "Sotuvda"
       ? "bg-emerald-50 text-emerald-700"
@@ -345,7 +345,7 @@ function FavButton({
   return (
     <button
       onClick={onFav}
-      title={fav ? "Sevimlilardan olish" : "Sevimlilarga qo‘shish"}
+      title={fav ? tr("Sevimlilardan olish") : tr("Sevimlilarga qo‘shish")}
       className={`grid size-7 place-items-center rounded-full transition ${
         fav
           ? "bg-rose-50 text-rose-500"
@@ -366,7 +366,7 @@ function Actions({ item, onBuy }: { item: Item; onBuy: () => void }) {
           onClick={onBuy}
           className="rounded-lg bg-brand px-3 py-1.5 text-xs font-bold text-white shadow-sm shadow-blue-600/20 transition hover:bg-brand-dark"
         >
-          Sotib olish
+          {tr("Sotib olish")}
         </button>
       ) : (
         <a
@@ -382,7 +382,7 @@ function Actions({ item, onBuy }: { item: Item; onBuy: () => void }) {
         href={item.url}
         target="_blank"
         rel="noreferrer"
-        title="Fragment’da ko‘rish"
+        title={tr("Fragment’da ko‘rish")}
         className="grid size-7 place-items-center rounded-lg text-xs text-slate-500 ring-1 ring-slate-200 hover:bg-amber-50 hover:text-amber-700"
       >
         ↗
@@ -398,7 +398,7 @@ function Price({ item }: { item: Item }) {
         {item.price ? formatPrice(item.price) : "—"}
         {item.price ? (
           <span className="ml-1 text-xs font-semibold text-slate-400">
-            so‘m
+            {tr("so‘m")}
           </span>
         ) : null}
       </div>
@@ -456,7 +456,7 @@ function Card({ item, type, fav, onFav, onBuy }: CardProps) {
         </div>
         {timeLeft && (
           <p className="flex items-center gap-1 text-[11px] font-semibold text-amber-600">
-            <Clock className="size-3.5" /> {timeLeft} qoldi
+            <Clock className="size-3.5" />{" "}{tr("{0} qoldi", timeLeft)}
           </p>
         )}
         <div className="mt-auto flex items-end justify-between gap-2 border-t border-slate-100 pt-2.5">
@@ -492,7 +492,7 @@ function Row({ item, type, fav, onFav, onBuy }: CardProps) {
         <div className="flex items-center gap-2 text-[11px] text-slate-500">
           <span className="truncate">{type}</span>
           <span className="shrink-0 font-bold text-slate-800 sm:hidden">
-            {item.price ? `${formatPrice(item.price)} so‘m` : "—"}
+            {item.price ? tr("{0} so‘m", formatPrice(item.price)) : "—"}
           </span>
           {timeLeft && (
             <span className="flex shrink-0 items-center gap-1 font-semibold text-amber-600">
@@ -557,7 +557,7 @@ function BuyDialog({ item, onClose }: { item: Item; onClose: () => void }) {
   const buy = () => {
     if (wallet.trim().length < 3)
       return setError({
-        text: "TON hamyon manzilingizni yoki @username ingizni kiriting",
+        text: tr("TON hamyon manzilingizni yoki @username ingizni kiriting"),
         topUp: false,
       });
     if (!user) openLogin({ onSuccess: submit });
@@ -576,14 +576,14 @@ function BuyDialog({ item, onClose }: { item: Item; onClose: () => void }) {
           </span>
           <div className="min-w-0 flex-1">
             <h2 className="text-lg font-extrabold">
-              {item.kind === "gift" ? item.name : item.title}
+              {item.kind === "gift" ? item.name : tr(item.title)}
             </h2>
-            <p className="text-sm text-slate-500">Fragment bozoridan</p>
+            <p className="text-sm text-slate-500">{tr("Fragment bozoridan")}</p>
           </div>
           <button
             onClick={onClose}
             className="grid size-9 place-items-center rounded-xl text-slate-400 hover:bg-slate-100"
-            aria-label="Yopish"
+            aria-label={tr("Yopish")}
           >
             <Close className="size-5" />
           </button>
@@ -592,54 +592,52 @@ function BuyDialog({ item, onClose }: { item: Item; onClose: () => void }) {
         {order ? (
           <div className="mt-5 rounded-2xl bg-emerald-50 p-4 text-sm text-emerald-900 ring-1 ring-emerald-100">
             <p className="font-semibold">
-              ✅ Buyurtma {order.number} qabul qilindi
+              {tr("✅ Buyurtma {0} qabul qilindi", order.number)}
             </p>
             <p className="mt-1 text-emerald-800/80">
-              Admin Fragment’da sotib olib, ko‘rsatgan hamyoningizga o‘tkazadi
-              (odatda 1–24 soat). Narx o‘zgarib ketgan bo‘lsa, buyurtma bekor
-              qilinib pul hisobingizga qaytadi.
+              {tr("Admin Fragment’da sotib olib, ko‘rsatgan hamyoningizga o‘tkazadi (odatda 1–24 soat). Narx o‘zgarib ketgan bo‘lsa, buyurtma bekor qilinib pul hisobingizga qaytadi.")}
             </p>
             <Link
               href="/profil?tab=buyurtmalar"
               className="mt-3 inline-block rounded-lg bg-white px-4 py-2 font-semibold text-emerald-700 ring-1 ring-emerald-200"
             >
-              Buyurtmalarim
+              {tr("Buyurtmalarim")}
             </Link>
           </div>
         ) : (
           <>
             <div className="mt-5 flex items-end justify-between rounded-2xl bg-slate-50 p-4 ring-1 ring-slate-100">
-              <span className="text-sm text-slate-500">To‘lanadi</span>
+              <span className="text-sm text-slate-500">{tr("To‘lanadi")}</span>
               <span className="text-2xl font-extrabold text-brand">
                 {item.price ? formatPrice(item.price) : "—"}
               </span>
             </div>
             <label className="mt-5 block text-sm font-semibold">
-              TON hamyon manzili
+              {tr("TON hamyon manzili")}
             </label>
             <input
               autoFocus
               value={wallet}
               onChange={(e) => setWallet(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && !busy && buy()}
-              placeholder="UQ… (Tonkeeper) yoki @username"
+              placeholder={tr("UQ… (Tonkeeper) yoki @username")}
               className="mt-1.5 h-12 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 font-mono text-sm outline-none transition focus:border-brand focus:bg-white focus:ring-4 focus:ring-blue-100"
             />
             <p className="mt-2 text-xs leading-relaxed text-slate-500">
               {item.kind === "gift"
-                ? "Sovg‘a NFT sifatida shu hamyonga o‘tkaziladi, so‘ng uni Fragment orqali Telegram profilingizga chiqarasiz."
-                : "NFT shu hamyonga o‘tkaziladi. So‘ng fragment.com da hamyoningizni ulab, uni Telegram akkauntingizga biriktirasiz."}{" "}
-              Hamyon bo‘lmasa — @username yozing, admin siz bilan bog‘lanadi.
+                ? tr("Sovg‘a NFT sifatida shu hamyonga o‘tkaziladi, so‘ng uni Fragment orqali Telegram profilingizga chiqarasiz.")
+                : tr("NFT shu hamyonga o‘tkaziladi. So‘ng fragment.com da hamyoningizni ulab, uni Telegram akkauntingizga biriktirasiz.")}{" "}
+              {tr("Hamyon bo‘lmasa — @username yozing, admin siz bilan bog‘lanadi.")}
             </p>
             {error && (
               <p className="mt-3 rounded-xl bg-rose-50 px-3.5 py-2.5 text-sm text-rose-700">
-                {error.text}{" "}
+                {tr(error.text)}{" "}
                 {error.topUp && (
                   <Link
                     href="/profil?tab=hisob"
                     className="inline-flex items-center gap-1 font-semibold underline"
                   >
-                    <Wallet className="size-4" /> Hisobni to‘ldirish
+                    <Wallet className="size-4" />{" "}{tr("Hisobni to‘ldirish")}
                   </Link>
                 )}
               </p>
@@ -650,10 +648,10 @@ function BuyDialog({ item, onClose }: { item: Item; onClose: () => void }) {
               className="mt-5 w-full rounded-xl bg-brand py-3.5 text-sm font-semibold text-white shadow-lg shadow-blue-600/25 transition hover:bg-brand-dark disabled:opacity-60"
             >
               {busy
-                ? "Yuborilmoqda…"
+                ? tr("Yuborilmoqda…")
                 : user
-                  ? "Balansdan to‘lash"
-                  : "Kirish va to‘lash"}
+                  ? tr("Balansdan to‘lash")
+                  : tr("Kirish va to‘lash")}
             </button>
           </>
         )}

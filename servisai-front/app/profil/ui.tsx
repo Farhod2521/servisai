@@ -1,5 +1,8 @@
+"use client";
+
 import Link from "next/link";
-import type { ReactNode } from "react";
+import type { ReactNode } from "react";
+import { tr } from "../lib/i18n";
 
 export function Card({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
   return (
@@ -18,7 +21,7 @@ export function Empty({ text }: { text: string }) {
     <div className="rounded-2xl border border-dashed border-slate-200 px-6 py-10 text-center">
       <p className="text-sm text-slate-500">{text}</p>
       <Link href="/mahsulotlar" className="mt-4 inline-block rounded-xl bg-brand px-5 py-2.5 text-sm font-semibold text-white hover:bg-brand-dark">
-        Servislarni ko‘rish
+        {tr("Servislarni ko‘rish")}
       </Link>
     </div>
   );

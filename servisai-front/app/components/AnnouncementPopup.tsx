@@ -4,7 +4,8 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { api, type Announcement, type MyReferral } from "../lib/api";
 import { useAuth } from "./auth/AuthProvider";
-import { ArrowRight, Close, LinkIcon, Megaphone, UserPlus } from "./icons";
+import { ArrowRight, Close, LinkIcon, Megaphone, UserPlus } from "./icons";
+import { tr } from "../lib/i18n";
 
 type PublicReward = { id: number; title: string; required_friends: number; product_name: string; quantity: number };
 
@@ -141,7 +142,7 @@ export function AnnouncementCard({
   const dots = Math.min(total, 20);
   const filled = Math.min(friends, total);
   const filledDots = total ? Math.round((filled / total) * dots) : 0;
-  const buttonText = item.button_text || (referral ? "Taklif havolasini olish" : "");
+  const buttonText = item.button_text || (referral ? tr("Taklif havolasini olish") : "");
 
   return (
     <div
@@ -152,7 +153,7 @@ export function AnnouncementCard({
     >
       <button
         onClick={onClose}
-        aria-label="Yopish"
+        aria-label={tr("Yopish")}
         className="absolute right-4 top-4 z-10 grid size-9 place-items-center rounded-full bg-white/70 text-slate-500 backdrop-blur transition hover:bg-slate-100 hover:text-slate-800"
       >
         <Close className="size-5" />
@@ -175,7 +176,7 @@ export function AnnouncementCard({
         {referral && total > 0 && (
           <>
             <p className="mt-6 text-sm font-semibold text-slate-700">
-              {filled} / {total} do‘st
+              {tr("{0} / {1} do‘st", filled, total)}
             </p>
             <div className="mt-2.5 flex flex-wrap gap-2" aria-hidden>
               {Array.from({ length: dots }, (_, i) => (
@@ -196,7 +197,7 @@ export function AnnouncementCard({
           </button>
         )}
         <button onClick={onClose} className={`w-full text-sm font-semibold text-brand hover:underline sm:max-w-xs ${buttonText ? "mt-3" : "mt-7"}`}>
-          {buttonText ? "Keyinroq" : "Yopish"}
+          {buttonText ? tr("Keyinroq") : tr("Yopish")}
         </button>
       </div>
 

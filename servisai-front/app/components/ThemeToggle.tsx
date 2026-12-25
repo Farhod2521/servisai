@@ -1,11 +1,8 @@
 "use client";
 
+import { tr } from "../lib/i18n";
+import { THEME_KEY } from "../lib/init-script";
 import { Moon, Sun } from "./icons";
-
-export const THEME_KEY = "servisai_theme";
-
-/** Sahifa chizilishidan oldin ishlaydi (layout <head>): saqlangan mavzuni qo‘llaydi (tanlanmagan bo‘lsa — qorong‘i), oq-qora “miltillash” bo‘lmaydi */
-export const themeInitScript = `try{if(localStorage.getItem("${THEME_KEY}")!=="light")document.documentElement.classList.add("dark")}catch(e){}`;
 
 /** Oq / qora rejim tugmasi. Holat <html class="dark"> da, ikonka CSS orqali almashadi */
 export default function ThemeToggle({ className = "", withLabel = false }: { className?: string; withLabel?: boolean }) {
@@ -21,8 +18,8 @@ export default function ThemeToggle({ className = "", withLabel = false }: { cla
   return (
     <button
       onClick={toggle}
-      aria-label="Oq / qora rejim"
-      title="Oq / qora rejim"
+      aria-label={tr("Oq / qora rejim")}
+      title={tr("Oq / qora rejim")}
       className={
         withLabel
           ? `flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-slate-700 hover:bg-brand-soft hover:text-brand ${className}`
@@ -33,8 +30,8 @@ export default function ThemeToggle({ className = "", withLabel = false }: { cla
       <Sun className={`hidden dark:block ${withLabel ? "size-4.5" : "size-5"}`} />
       {withLabel && (
         <>
-          <span className="dark:hidden">Qorong‘i rejim</span>
-          <span className="hidden dark:inline">Yorug‘ rejim</span>
+          <span className="dark:hidden">{tr("Qorong‘i rejim")}</span>
+          <span className="hidden dark:inline">{tr("Yorug‘ rejim")}</span>
         </>
       )}
     </button>

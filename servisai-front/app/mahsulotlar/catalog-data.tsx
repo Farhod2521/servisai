@@ -12,6 +12,7 @@ import {
   Video,
 } from "../components/icons";
 import type { Product, ProductBadge, ProductCategory } from "../lib/api";
+import { tr, trLines, trName, trServer, trUnit } from "../lib/i18n";
 
 // Mahsulotning o‘zi (nom, narx, tavsif...) backenddan keladi va admin paneldan tahrirlanadi.
 // Bu faylda faqat ko‘rinishga oid narsalar: kategoriya/belgi nomlari, logolar.
@@ -60,10 +61,10 @@ export type CatalogProduct = Product & {
 };
 
 /** 3, "day" -> "3 kun"; 1, "month" -> "1 oy"; 1, "item" -> "1 dona" (kredit, kalit) */
-export const durationText = (n: number, unit: string) => `${n} ${unit === "day" ? "kun" : unit === "item" ? "dona" : "oy"}`;
+export const durationText = (n: number, unit: string) => trUnit(n, unit === "day" ? "kun" : unit === "item" ? "dona" : "oy");
 /** 1, "month" -> "1 oylik muddat uchun"; muddatsiz -> "Bir martalik xarid" */
 export const periodText = (n: number, unit: string) =>
-  unit === "item" ? "Bir martalik xarid" : `${n} ${unit === "day" ? "kunlik" : "oylik"} muddat uchun`;
+  unit === "item" ? tr("Bir martalik xarid") : tr(unit === "day" ? "{0} kunlik muddat uchun" : "{0} oylik muddat uchun", n);
 
 /** 1234567 -> "1 234 567" (toLocaleString server/brauzerda turli bo‘shliq qaytarishi mumkin) */
 export const formatPrice = (n: number) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, " ");
@@ -73,7 +74,7 @@ export const isSoldOut = (p: Pick<Product, "stock">) => p.stock === 0;
 
 /** "Qoldi: 5 ta" kabi yozuv; cheklanmagan mahsulot uchun null */
 export const stockLabel = (p: Pick<Product, "stock">) =>
-  p.stock === null ? null : p.stock === 0 ? "Tugagan" : `Qoldi: ${p.stock} ta`;
+  p.stock === null ? null : p.stock === 0 ? tr("Tugagan") : tr("Qoldi: {0} ta", p.stock);
 
 export const discountPercent = (p: Pick<Product, "price" | "old_price">) =>
   p.old_price ? Math.round((1 - p.price / p.old_price) * 100) : 0;
@@ -203,7 +204,18 @@ function UploadedLogo({ src, name }: { src: string; name: string }) {
   );
 }
 
-export function toCatalogProduct(p: Product): CatalogProduct {
+/** Ta’minotchi matnlari tanlangan tilda; admin o‘zi yozgan notanish matn o‘zgarmaydi */
+const localized = (p: Product): Product => ({
+  ...p,
+  name: trName(p.name),
+  description: trLines(p.description),
+  features: p.features.map(trServer),
+  notes: trLines(p.notes),
+  delivery_time: trServer(p.delivery_time),
+});
+
+export function toCatalogProduct(source: Product): CatalogProduct {
+  const p = localized(source);
   // Ta’minotchi mahsuloti: admin yuklagan logo bo‘lmasa — brend logotipi
   if (p.brand && (!p.logo_url || p.logo_url.startsWith("/api/media/logos/brand-") || p.logo_url.startsWith(BOT_LOGO_PREFIX))) {
     return { ...p, logo: brandLogo(p.brand, p.logo_url), type: p.badge === "api" ? "api" : undefined };

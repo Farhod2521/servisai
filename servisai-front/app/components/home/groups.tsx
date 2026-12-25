@@ -1,7 +1,10 @@
+"use client";
+
 import type { ReactNode } from "react";
 import type { Product, ProductCategory } from "../../lib/api";
 import { isShown, type ShowroomLogo } from "../../lib/showroom";
 import { brandLogo, catalogCategories, isSoldOut, toCatalogProduct } from "../../mahsulotlar/catalog-data";
+import { tr } from "../../lib/i18n";
 
 /** Har bo‘limning neon rangi (ombordagi ramka, chiziq va tugmalar) */
 export const CAT_COLORS: Record<string, string> = {
@@ -41,7 +44,7 @@ export function groupProducts(products: Product[]): ShowGroup[] {
         map.set(k, {
           key: k,
           isBrand: Boolean(p.brand),
-          name: p.brand ?? p.name,
+          name: tr(p.brand) ?? p.name,
           logo: p.brand ? brandLogo(p.brand, p.logo_url) : p.logo,
           price: ok ? p.price : null,
           count: 1,
@@ -55,7 +58,7 @@ export function groupProducts(products: Product[]): ShowGroup[] {
       }
     }
     const items = [...map.values()];
-    if (items.length) groups.push({ id: c.id as ProductCategory, label: c.label, icon: c.icon, color: CAT_COLORS[c.id] ?? "#22d3ee", items });
+    if (items.length) groups.push({ id: c.id as ProductCategory, label: tr(c.label), icon: c.icon, color: CAT_COLORS[c.id] ?? "#22d3ee", items });
   }
   return groups;
 }

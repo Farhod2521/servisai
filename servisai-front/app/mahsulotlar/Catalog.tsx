@@ -12,6 +12,7 @@ import { useProducts } from "../lib/products";
 import { BayHead, BrandBoard, ProductRow } from "./BrandBoard";
 import { badgeStyles, bannerLogos, brandLogo, catalogCategories, type CatalogProduct, discountPercent, durationText, formatCount, formatPrice, isSoldOut, productTypes, sellers, stockLabel, toCatalogProduct } from "./catalog-data";
 import FragmentResults, { FRAGMENT_KINDS, FRAGMENT_SORTS, type FragmentFilter, type FragmentKind, type FragmentSort } from "./FragmentResults";
+import { tr } from "../lib/i18n";
 
 const sortOptions = [
   { id: "popular", label: "Ommabop" },
@@ -225,18 +226,18 @@ export default function Catalog() {
     section === "services"
       ? [
           ...(query.trim() ? [{ label: `“${query.trim()}”`, clear: () => setQuery("") }] : []),
-          ...(category !== "all" ? [{ label: activeCategory.label, clear: () => setCategory("all") }] : []),
-          ...(brand ? [{ label: brand, clear: () => setBrand(null) }] : []),
-          ...(minPrice !== null ? [{ label: `${formatPrice(minPrice)} so‘mdan`, clear: () => setMinText("") }] : []),
-          ...(maxPrice !== null ? [{ label: `${formatPrice(maxPrice)} so‘mgacha`, clear: () => setMaxText("") }] : []),
-          ...(unit !== "all" ? [{ label: UNITS.find((u) => u.id === unit)!.label, clear: () => setUnit("all") }] : []),
-          ...(onlyStock ? [{ label: "Mavjudlari", clear: () => setOnlyStock(false) }] : []),
-          ...(onlySale ? [{ label: "Chegirmada", clear: () => setOnlySale(false) }] : []),
-          ...(onlyFavs ? [{ label: "Sevimlilar", clear: () => setOnlyFavs(false) }] : []),
+          ...(category !== "all" ? [{ label: tr(activeCategory.label), clear: () => setCategory("all") }] : []),
+          ...(brand ? [{ label: tr(brand), clear: () => setBrand(null) }] : []),
+          ...(minPrice !== null ? [{ label: tr("{0} so‘mdan", formatPrice(minPrice)), clear: () => setMinText("") }] : []),
+          ...(maxPrice !== null ? [{ label: tr("{0} so‘mgacha", formatPrice(maxPrice)), clear: () => setMaxText("") }] : []),
+          ...(unit !== "all" ? [{ label: tr(UNITS.find((u) => u.id === unit)!.label), clear: () => setUnit("all") }] : []),
+          ...(onlyStock ? [{ label: tr("Mavjudlari"), clear: () => setOnlyStock(false) }] : []),
+          ...(onlySale ? [{ label: tr("Chegirmada"), clear: () => setOnlySale(false) }] : []),
+          ...(onlyFavs ? [{ label: tr("Sevimlilar"), clear: () => setOnlyFavs(false) }] : []),
         ]
       : [
           ...(query.trim() ? [{ label: `“${query.trim()}”`, clear: () => setQuery("") }] : []),
-          ...(onlyFavs ? [{ label: "Sevimlilar", clear: () => setOnlyFavs(false) }] : []),
+          ...(onlyFavs ? [{ label: tr("Sevimlilar"), clear: () => setOnlyFavs(false) }] : []),
         ];
 
   const filteredBrands = brands.filter((b) => b.name.toLowerCase().includes(brandQuery.trim().toLowerCase()));
@@ -251,14 +252,14 @@ export default function Catalog() {
           type="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder={section === "fragment" ? fragmentKind.placeholder : "Servis, brend yoki tarif…"}
+          placeholder={section === "fragment" ? tr(fragmentKind.placeholder) : tr("Servis, brend yoki tarif…")}
           className="h-11 w-full rounded-xl bg-white pl-9 pr-3 text-sm ring-1 ring-slate-200 outline-none transition focus:ring-2 focus:ring-brand"
         />
       </label>
 
       {section === "services" ? (
         <>
-          <Panel title="Kategoriya">
+          <Panel title={tr("Kategoriya")}>
             <div className="space-y-0.5">
               {shownCategories.map((c) => (
                 <SideItem
@@ -269,7 +270,7 @@ export default function Catalog() {
                     setBrand(null);
                   }}
                   icon={c.icon}
-                  label={c.label}
+                  label={tr(c.label)}
                   count={categoryCounts[c.id] ?? 0}
                 />
               ))}
@@ -277,12 +278,12 @@ export default function Catalog() {
           </Panel>
 
           {brands.length > 0 && (
-            <Panel title="Brend" extra={brand && <button onClick={() => setBrand(null)} className="text-xs font-semibold text-brand hover:underline">Tozalash</button>}>
+            <Panel title={tr("Brend")} extra={brand && <button onClick={() => setBrand(null)} className="text-xs font-semibold text-brand hover:underline">{tr("Tozalash")}</button>}>
               {brands.length > 8 && (
                 <input
                   value={brandQuery}
                   onChange={(e) => setBrandQuery(e.target.value)}
-                  placeholder="Brend qidirish…"
+                  placeholder={tr("Brend qidirish…")}
                   className="mb-2 h-9 w-full rounded-lg bg-slate-50 px-3 text-xs ring-1 ring-slate-200 outline-none focus:ring-brand"
                 />
               )}
@@ -293,23 +294,23 @@ export default function Catalog() {
                     active={brand === b.name}
                     onClick={() => setBrand(brand === b.name ? null : b.name)}
                     icon={<span className="block size-6 text-[8px]">{brandLogo(b.name, b.logoUrl)}</span>}
-                    label={b.name}
+                    label={tr(b.name)}
                     count={b.count}
                     dim={b.inStock === 0}
                   />
                 ))}
-                {filteredBrands.length === 0 && <p className="py-2 text-center text-xs text-slate-400">Topilmadi</p>}
+                {filteredBrands.length === 0 && <p className="py-2 text-center text-xs text-slate-400">{tr("Topilmadi")}</p>}
               </div>
             </Panel>
           )}
 
-          <Panel title="Narx (so‘m)">
+          <Panel title={tr("Narx (so‘m)")}>
             <div className="flex items-center gap-2">
               <input
                 inputMode="numeric"
                 value={minText}
                 onChange={(e) => setMinText(e.target.value.replace(/[^\d ]/g, ""))}
-                placeholder="dan"
+                placeholder={tr("dan")}
                 className="h-9 w-full min-w-0 rounded-lg bg-slate-50 px-3 text-sm ring-1 ring-slate-200 outline-none focus:ring-brand"
               />
               <span className="text-slate-300">—</span>
@@ -317,7 +318,7 @@ export default function Catalog() {
                 inputMode="numeric"
                 value={maxText}
                 onChange={(e) => setMaxText(e.target.value.replace(/[^\d ]/g, ""))}
-                placeholder="gacha"
+                placeholder={tr("gacha")}
                 className="h-9 w-full min-w-0 rounded-lg bg-slate-50 px-3 text-sm ring-1 ring-slate-200 outline-none focus:ring-brand"
               />
             </div>
@@ -335,14 +336,14 @@ export default function Catalog() {
                       active ? "bg-brand text-white" : "bg-slate-100 text-slate-600 hover:bg-brand-soft hover:text-brand"
                     }`}
                   >
-                    {c.label}
+                    {tr(c.label)}
                   </button>
                 );
               })}
             </div>
           </Panel>
 
-          <Panel title="Muddat">
+          <Panel title={tr("Muddat")}>
             <div className="grid grid-cols-2 gap-1.5">
               {UNITS.map((u) => (
                 <button
@@ -352,23 +353,23 @@ export default function Catalog() {
                     unit === u.id ? "bg-brand-soft text-brand ring-1 ring-brand/40" : "bg-slate-50 text-slate-600 ring-1 ring-slate-200 hover:text-brand"
                   }`}
                 >
-                  {u.label}
+                  {tr(u.label)}
                 </button>
               ))}
             </div>
           </Panel>
 
-          <Panel title="Holat">
+          <Panel title={tr("Holat")}>
             <div className="space-y-2">
-              <Check checked={onlyStock} onChange={setOnlyStock} label="Faqat mavjudlari" />
-              <Check checked={onlySale} onChange={setOnlySale} label="Chegirmadagilar" />
-              <Check checked={onlyFavs} onChange={setOnlyFavs} label={`Sevimlilar (${productFavs.favs.size})`} />
+              <Check checked={onlyStock} onChange={setOnlyStock} label={tr("Faqat mavjudlari")} />
+              <Check checked={onlySale} onChange={setOnlySale} label={tr("Chegirmadagilar")} />
+              <Check checked={onlyFavs} onChange={setOnlyFavs} label={tr("Sevimlilar ({0})", productFavs.favs.size)} />
             </div>
           </Panel>
         </>
       ) : (
         <>
-          <Panel title="Turi">
+          <Panel title={tr("Turi")}>
             <div className="space-y-0.5">
               {FRAGMENT_KINDS.map((k) => (
                 <SideItem
@@ -376,17 +377,17 @@ export default function Catalog() {
                   active={fKind === k.id}
                   onClick={() => switchKind(k.id)}
                   icon={<span className="grid size-6 place-items-center rounded-md bg-amber-100 text-xs font-extrabold text-amber-700">{k.icon}</span>}
-                  label={k.label}
+                  label={tr(k.label)}
                 />
               ))}
             </div>
           </Panel>
-          <Panel title="Savdo turi">
+          <Panel title={tr("Savdo turi")}>
             <div className="grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1">
               {(
                 [
-                  ["sale", "Sotuvda"],
-                  ["auction", "Auksionda"],
+                  ["sale", tr("Sotuvda")],
+                  ["auction", tr("Auksionda")],
                 ] as const
               ).map(([id, label]) => (
                 <button
@@ -399,18 +400,18 @@ export default function Catalog() {
               ))}
             </div>
           </Panel>
-          <Panel title="Holat">
-            <Check checked={onlyFavs} onChange={setOnlyFavs} label={`Sevimlilar (${fragmentFavs.favs.size})`} />
+          <Panel title={tr("Holat")}>
+            <Check checked={onlyFavs} onChange={setOnlyFavs} label={tr("Sevimlilar ({0})", fragmentFavs.favs.size)} />
           </Panel>
           <p className="rounded-2xl bg-amber-50 p-3 text-xs leading-relaxed text-amber-900 ring-1 ring-amber-100">
-            💎 Narxlar fragment.com’dan jonli olinadi. Balansingizdan to‘laysiz — admin Fragment’da sotib olib, hamyoningizga o‘tkazadi.
+            {tr("💎 Narxlar fragment.com’dan jonli olinadi. Balansingizdan to‘laysiz — admin Fragment’da sotib olib, hamyoningizga o‘tkazadi.")}
           </p>
         </>
       )}
 
       {chips.length > 0 && (
         <button onClick={resetFilters} className="w-full rounded-xl bg-slate-100 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-rose-50 hover:text-rose-600">
-          Filtrlarni tozalash
+          {tr("Filtrlarni tozalash")}
         </button>
       )}
     </div>
@@ -425,7 +426,7 @@ export default function Catalog() {
           className="h-10 appearance-none rounded-xl bg-white pl-3 pr-9 text-sm font-medium shadow-sm ring-1 ring-slate-200 outline-none focus:ring-brand"
         >
           {sortOptions.map((o) => (
-            <option key={o.id} value={o.id}>{o.label}</option>
+            <option key={o.id} value={o.id}>{tr(o.label)}</option>
           ))}
         </select>
       ) : (
@@ -435,7 +436,7 @@ export default function Catalog() {
           className="h-10 appearance-none rounded-xl bg-white pl-3 pr-9 text-sm font-medium shadow-sm ring-1 ring-slate-200 outline-none focus:ring-amber-400"
         >
           {FRAGMENT_SORTS.map((o) => (
-            <option key={o.id} value={o.id}>{o.label}</option>
+            <option key={o.id} value={o.id}>{tr(o.label)}</option>
           ))}
         </select>
       )}
@@ -461,9 +462,9 @@ export default function Catalog() {
           )}
           <div className="relative">
             <nav className="flex items-center gap-1.5 text-xs text-h-soft">
-              <Link href="/" className="hover:text-brand">Bosh sahifa</Link>
+              <Link href="/" className="hover:text-brand">{tr("Bosh sahifa")}</Link>
               <ChevronRight className="size-3" />
-              <span>Mahsulotlar</span>
+              <span>{tr("Mahsulotlar")}</span>
               {section === "fragment" && (
                 <>
                   <ChevronRight className="size-3" />
@@ -472,17 +473,17 @@ export default function Catalog() {
               )}
             </nav>
             <h1 className="mt-2 pb-1 text-3xl font-black italic leading-none tracking-tight sm:text-5xl">
-              {section === "fragment" ? fragmentKind.title : brand ?? (category === "all" ? "Barcha servislar" : activeCategory.label)}
+              {section === "fragment" ? tr(fragmentKind.title) : tr(brand) ?? (category === "all" ? tr("Barcha servislar") : tr(activeCategory.label))}
             </h1>
             <p className="mt-2 max-w-xl text-sm text-h-ink2 lg:max-w-md">
-              {section === "fragment" ? fragmentKind.hint : "Zamonaviy AI va premium servislarni bir joyda. Tez, ishonchli va arzon narxda."}
+              {section === "fragment" ? tr(fragmentKind.hint) : tr("Zamonaviy AI va premium servislarni bir joyda. Tez, ishonchli va arzon narxda.")}
             </p>
 
             <div className="mt-5 inline-flex gap-1 rounded-2xl bg-h-panel p-1 ring-1 ring-h-line backdrop-blur">
               {(
                 [
-                  ["services", "🛍️", "Servislar", loading ? null : products.length],
-                  ["fragment", "💎", "Fragment bozori", null],
+                  ["services", "🛍️", tr("Servislar"), loading ? null : products.length],
+                  ["fragment", "💎", tr("Fragment bozori"), null],
                 ] as const
               ).map(([id, icon, label, count]) => {
                 const active = section === id;
@@ -514,7 +515,7 @@ export default function Catalog() {
           <aside>
             <div className="sticky top-24 max-h-[calc(100vh-7rem)] overflow-y-auto rounded-3xl bg-white/70 p-4 ring-1 ring-slate-100 [scrollbar-width:thin]">
               <p className="mb-3 flex items-center gap-2 text-sm font-bold">
-                <Filter className="size-4 text-brand" /> Filtrlar
+                <Filter className="size-4 text-brand" />{" "}{tr("Filtrlar")}
               </p>
               {filters}
             </div>
@@ -529,19 +530,19 @@ export default function Catalog() {
                   onClick={() => setDrawer(true)}
                   className="flex h-10 items-center gap-2 rounded-xl bg-white px-3.5 text-sm font-semibold shadow-sm ring-1 ring-slate-200 lg:hidden"
                 >
-                  <Filter className="size-4" /> Filtrlar
+                  <Filter className="size-4" />{" "}{tr("Filtrlar")}
                   {chips.length > 0 && <span className="grid size-5 place-items-center rounded-full bg-brand text-[11px] text-white">{chips.length}</span>}
                 </button>
                 <p className="truncate text-sm font-semibold">
                   {section === "fragment" ? (
                     <span className="flex items-center gap-2">
                       <span className="grid size-6 place-items-center rounded-md bg-amber-100 text-xs font-extrabold text-amber-700">{fragmentKind.icon}</span>
-                      {fragmentKind.label}
+                      {tr(fragmentKind.label)}
                     </span>
                   ) : loading ? (
-                    "Yuklanmoqda..."
+                    tr("Yuklanmoqda...")
                   ) : (
-                    `${showBoard ? boardGroups.reduce((n, g) => n + g.items.length, 0) + " ta brend, " : ""}${visible.length} ta tarif`
+                    (showBoard ? `${tr("{0} ta brend", boardGroups.reduce((n, g) => n + g.items.length, 0))}, ` : "") + tr("{0} ta tarif", visible.length)
                   )}
                 </p>
               </div>
@@ -552,8 +553,8 @@ export default function Catalog() {
                   {VIEWS.map((v) => (
                     <button
                       key={v.id}
-                      aria-label={v.label}
-                      title={v.label}
+                      aria-label={tr(v.label)}
+                      title={tr(v.label)}
                       onClick={() => setView(v.id)}
                       className={`grid size-8 place-items-center rounded-lg transition ${view === v.id ? "bg-brand-soft text-brand" : "text-slate-500 hover:text-brand"}`}
                     >
@@ -573,11 +574,11 @@ export default function Catalog() {
                     onClick={c.clear}
                     className="flex items-center gap-1 rounded-full bg-brand-soft px-2.5 py-1 text-xs font-semibold text-brand transition hover:bg-rose-50 hover:text-rose-600"
                   >
-                    {c.label} <Close className="size-3" />
+                    {tr(c.label)} <Close className="size-3" />
                   </button>
                 ))}
                 <button onClick={resetFilters} className="px-1.5 text-xs font-semibold text-slate-500 hover:text-rose-600">
-                  Hammasini tozalash
+                  {tr("Hammasini tozalash")}
                 </button>
               </div>
             )}
@@ -599,10 +600,10 @@ export default function Catalog() {
                 {view !== "list" && !brand && !query.trim() && brands.length > 0 && (
                   <section className="mt-4">
                     <div className="flex items-center justify-between gap-3">
-                      <h2 className="text-base font-bold">Obunani tanlang 👇</h2>
+                      <h2 className="text-base font-bold">{tr("Obunani tanlang 👇")}</h2>
                       {brands.length > BRANDS_SHOWN && (
                         <button onClick={() => setAllBrands((v) => !v)} className="text-sm font-semibold text-brand hover:underline">
-                          {allBrands ? "Kamroq" : `Hammasi (${brands.length})`}
+                          {allBrands ? tr("Kamroq") : tr("Hammasi ({0})", brands.length)}
                         </button>
                       )}
                     </div>
@@ -612,7 +613,7 @@ export default function Catalog() {
                         return (
                           <button
                             key={b.name}
-                            title={`${b.name}: ${b.count} ta tarif`}
+                            title={tr("{0}: {1} ta tarif", b.name, b.count)}
                             onClick={() => setBrand(b.name)}
                             className={`flex min-w-0 items-center gap-2.5 rounded-2xl p-2 text-left ring-1 transition ${
                               empty ? "bg-white opacity-60 ring-slate-100 grayscale hover:opacity-100" : "bg-white shadow-sm ring-slate-100 hover:-translate-y-0.5 hover:ring-brand/40"
@@ -620,8 +621,8 @@ export default function Catalog() {
                           >
                             <span className="size-9 shrink-0 text-xs">{brandLogo(b.name, b.logoUrl)}</span>
                             <span className="min-w-0">
-                              <span className="block truncate text-sm font-bold">{b.name}</span>
-                              <span className="block truncate text-[11px] text-slate-500">{empty ? "Tugagan" : `${formatPrice(b.minPrice)} so‘mdan`}</span>
+                              <span className="block truncate text-sm font-bold">{tr(b.name)}</span>
+                              <span className="block truncate text-[11px] text-slate-500">{empty ? tr("Tugagan") : tr("{0} so‘mdan", formatPrice(b.minPrice))}</span>
                             </span>
                           </button>
                         );
@@ -639,10 +640,10 @@ export default function Catalog() {
                   </div>
                 ) : error ? (
                   <div className="mt-4 rounded-3xl bg-white px-6 py-16 text-center ring-1 ring-slate-100">
-                    <p className="text-lg font-semibold">Servislarni yuklab bo‘lmadi</p>
+                    <p className="text-lg font-semibold">{tr("Servislarni yuklab bo‘lmadi")}</p>
                     <p className="mt-1 text-sm text-muted">{error}</p>
                     <button onClick={() => location.reload()} className="mt-5 rounded-xl bg-brand px-5 py-2.5 text-sm font-semibold text-white">
-                      Qayta urinish
+                      {tr("Qayta urinish")}
                     </button>
                   </div>
                 ) : showBoard ? (
@@ -657,15 +658,15 @@ export default function Catalog() {
                         }}
                         className="mt-4 inline-flex items-center gap-1.5 text-sm font-bold text-h-accent hover:underline"
                       >
-                        <ChevronRight className="size-4 rotate-180" /> Barcha brendlar
+                        <ChevronRight className="size-4 rotate-180" />{" "}{tr("Barcha brendlar")}
                       </button>
                     )}
                     {view === "list" && (
                       <div className="mt-4">
                         <BayHead
                           icon={brand ? undefined : activeCategory.icon}
-                          title={brand ?? (category === "all" ? "Barcha tariflar" : activeCategory.label)}
-                          note={`${visible.length} ta tarif`}
+                          title={tr(brand) ?? (category === "all" ? tr("Barcha tariflar") : tr(activeCategory.label))}
+                          note={tr("{0} ta tarif", visible.length)}
                           color={CAT_COLORS[brand ? visible[0].category : category] ?? "#22d3ee"}
                         />
                       </div>
@@ -702,16 +703,16 @@ export default function Catalog() {
                         onClick={() => setPage({ key: filterKey, limit: limit + PAGE_SIZE })}
                         className="mx-auto mt-6 block rounded-xl bg-white px-6 py-3 text-sm font-semibold text-brand ring-1 ring-slate-200 hover:ring-brand"
                       >
-                        Yana ko‘rsatish ({visible.length - limit})
+                        {tr("Yana ko‘rsatish ({0})", visible.length - limit)}
                       </button>
                     )}
                   </>
                 ) : (
                   <div className="mt-4 rounded-3xl bg-white px-6 py-16 text-center ring-1 ring-slate-100">
-                    <p className="text-lg font-semibold">Hech narsa topilmadi</p>
-                    <p className="mt-1 text-sm text-muted">Filtrlarni o‘zgartirib yoki boshqa so‘z bilan qidirib ko‘ring.</p>
+                    <p className="text-lg font-semibold">{tr("Hech narsa topilmadi")}</p>
+                    <p className="mt-1 text-sm text-muted">{tr("Filtrlarni o‘zgartirib yoki boshqa so‘z bilan qidirib ko‘ring.")}</p>
                     <button onClick={resetFilters} className="mt-5 rounded-xl bg-brand px-5 py-2.5 text-sm font-semibold text-white">
-                      Filtrlarni tozalash
+                      {tr("Filtrlarni tozalash")}
                     </button>
                   </div>
                 )}
@@ -724,20 +725,20 @@ export default function Catalog() {
       {/* Telefonda filtrlar — chapdan chiqadigan oyna */}
       {drawer && !isLg && (
         <div className="fixed inset-0 z-[70]">
-          <button aria-label="Yopish" onClick={() => setDrawer(false)} className="absolute inset-0 bg-slate-900/40 backdrop-blur-sm" />
+          <button aria-label={tr("Yopish")} onClick={() => setDrawer(false)} className="absolute inset-0 bg-slate-900/40 backdrop-blur-sm" />
           <div className="absolute inset-y-0 left-0 flex w-[min(340px,88vw)] flex-col bg-slate-50 shadow-2xl">
             <div className="flex items-center justify-between border-b border-slate-200 bg-white px-4 py-3">
               <p className="flex items-center gap-2 font-bold">
-                <Filter className="size-4 text-brand" /> Filtrlar
+                <Filter className="size-4 text-brand" />{" "}{tr("Filtrlar")}
               </p>
-              <button onClick={() => setDrawer(false)} aria-label="Yopish" className="grid size-9 place-items-center rounded-xl hover:bg-slate-100">
+              <button onClick={() => setDrawer(false)} aria-label={tr("Yopish")} className="grid size-9 place-items-center rounded-xl hover:bg-slate-100">
                 <Close className="size-5" />
               </button>
             </div>
             <div className="flex-1 overflow-y-auto p-4">{filters}</div>
             <div className="border-t border-slate-200 bg-white p-3">
               <button onClick={() => setDrawer(false)} className="w-full rounded-xl bg-brand py-3 text-sm font-bold text-white">
-                {section === "services" ? `${visible.length} ta mahsulotni ko‘rsatish` : "Ko‘rsatish"}
+                {section === "services" ? tr("{0} ta mahsulotni ko‘rsatish", visible.length) : tr("Ko‘rsatish")}
               </button>
             </div>
           </div>
@@ -817,7 +818,7 @@ function ProductCard({
 
   const heart = (
     <button
-      aria-label={favorite ? "Sevimlilardan olib tashlash" : "Sevimlilarga qo‘shish"}
+      aria-label={favorite ? tr("Sevimlilardan olib tashlash") : tr("Sevimlilarga qo‘shish")}
       aria-pressed={favorite}
       onClick={onFavorite}
       className={`grid size-8 place-items-center rounded-full transition hover:bg-rose-50 ${favorite ? "text-rose-500" : "text-slate-500"}`}
@@ -828,9 +829,9 @@ function ProductCard({
 
   const badges = (
     <div className="flex flex-col items-end gap-1.5">
-      {badge && <span className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${badge.className}`}>{badge.label}</span>}
+      {badge && <span className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${badge.className}`}>{tr(badge.label)}</span>}
       {soldOut ? (
-        <span className="rounded-full bg-slate-900 px-2 py-0.5 text-[11px] font-bold text-white">Tugagan</span>
+        <span className="rounded-full bg-slate-900 px-2 py-0.5 text-[11px] font-bold text-white">{tr("Tugagan")}</span>
       ) : (
         discount > 0 && <span className="rounded-full bg-rose-500 px-2 py-0.5 text-[11px] font-bold text-white">-{discount}%</span>
       )}
@@ -848,8 +849,8 @@ function ProductCard({
   const price = (
     <div>
       <p className="flex flex-wrap items-baseline gap-x-2">
-        <span className="text-xl font-black italic text-h-gold">{formatPrice(p.price)} so‘m</span>
-        {p.old_price && <span className="text-xs text-slate-400 line-through">{formatPrice(p.old_price)} so‘m</span>}
+        <span className="text-xl font-black italic text-h-gold">{tr("{0} so‘m", formatPrice(p.price))}</span>
+        {p.old_price && <span className="text-xs text-slate-400 line-through">{tr("{0} so‘m", formatPrice(p.old_price))}</span>}
       </p>
       <p className="text-xs text-slate-400">/ {durationText(p.durations[0], p.duration_unit)}</p>
       {stock && (
@@ -866,13 +867,13 @@ function ProductCard({
 
   // "⭐ 4.9 (23)": qavs ichida sotib olganlar soni; reytingi yo‘q servisda faqat sotuvlar
   const stats = (p.rating !== undefined || p.sold_count > 0) && (
-    <div className="flex items-center gap-1 text-xs text-slate-500" title={`${p.sold_count} ta sotib olingan`}>
+    <div className="flex items-center gap-1 text-xs text-slate-500" title={tr("{0} ta sotib olingan", p.sold_count)}>
       {p.rating !== undefined ? (
         <>
           <Star className="size-4 text-amber-400" /> {p.rating.toFixed(1)} ({formatCount(p.sold_count)})
         </>
       ) : (
-        <span>{formatCount(p.sold_count)} ta sotib olingan</span>
+        <span>{tr("{0} ta sotib olingan", formatCount(p.sold_count))}</span>
       )}
     </div>
   );
@@ -884,7 +885,7 @@ function ProductCard({
       aria-disabled="true"
       className="flex w-full cursor-not-allowed items-center justify-center rounded-xl bg-slate-800 py-3 text-sm font-semibold text-white/90"
     >
-      Hozircha tugagan
+      {tr("Hozircha tugagan")}
     </span>
   ) : (
     <Link
@@ -892,7 +893,7 @@ function ProductCard({
       className="metal w-full rounded-xl py-3 text-sm"
       style={{ ["--neon" as string]: CAT_COLORS[p.category] }}
     >
-      <Cart className="size-4.5" /> Sotib olish
+      <Cart className="size-4.5" />{" "}{tr("Sotib olish")}
     </Link>
   );
   const cardTone = soldOut
@@ -907,7 +908,7 @@ function ProductCard({
           <div className="flex flex-col items-end gap-1">
             {heart}
             {soldOut ? (
-              <span className="rounded-full bg-slate-900 px-1.5 py-0.5 text-[10px] font-bold text-white">Tugagan</span>
+              <span className="rounded-full bg-slate-900 px-1.5 py-0.5 text-[10px] font-bold text-white">{tr("Tugagan")}</span>
             ) : (
               discount > 0 && <span className="rounded-full bg-rose-500 px-1.5 py-0.5 text-[10px] font-bold text-white">-{discount}%</span>
             )}
@@ -918,9 +919,9 @@ function ProductCard({
         </h3>
         <p className="mt-1 text-[11px] text-slate-400">{durationLabel}</p>
         <div className="mt-auto flex items-end justify-between gap-2 pt-2">
-          <span className="text-sm font-black italic text-h-gold">{formatPrice(p.price)} <span className="text-[11px] font-semibold text-slate-400">so‘m</span></span>
+          <span className="text-sm font-black italic text-h-gold">{formatPrice(p.price)} <span className="text-[11px] font-semibold text-slate-400">{tr("so‘m")}</span></span>
           {!soldOut && (
-            <Link href={href} aria-label="Sotib olish" className="metal size-9 shrink-0 rounded-full" style={{ ["--neon" as string]: CAT_COLORS[p.category] }}>
+            <Link href={href} aria-label={tr("Sotib olish")} className="metal size-9 shrink-0 rounded-full" style={{ ["--neon" as string]: CAT_COLORS[p.category] }}>
               <Cart className="size-4" />
             </Link>
           )}

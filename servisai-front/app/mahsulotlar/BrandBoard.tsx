@@ -1,8 +1,11 @@
+"use client";
+
 import Link from "next/link";
 import type { ReactNode } from "react";
 import type { ShowGroup, ShowItem } from "../components/home/groups";
 import { ArrowRight, Heart } from "../components/icons";
 import { type CatalogProduct, discountPercent, durationText, formatPrice, isSoldOut, sellers, stockLabel } from "./catalog-data";
+import { tr } from "../lib/i18n";
 
 const PER_BAY = 6;
 const ROW = "group grid w-full items-center gap-3 border-b border-h-line py-2 text-left transition hover:bg-h-veil";
@@ -45,7 +48,7 @@ export function BrandBoard({
         const items = single ? g.items : g.items.slice(0, PER_BAY);
         return (
           <section key={g.id} className="mb-11 break-inside-avoid" style={{ ["--neon" as string]: g.color }}>
-            <BayHead icon={g.icon} title={g.label} note={`${g.items.length} ta brend`} color={g.color} />
+            <BayHead icon={g.icon} title={tr(g.label)} note={tr("{0} ta brend", g.items.length)} color={g.color} />
             <div className={single ? "grid gap-x-10 md:grid-cols-2" : ""}>
               {items.map((it) => (
                 <BrandRow key={it.key} item={it} onPick={it.isBrand ? () => onBrand(g, it.key) : undefined} />
@@ -53,7 +56,7 @@ export function BrandBoard({
             </div>
             {items.length < g.items.length && (
               <button onClick={() => onCategory(g)} className="mt-3 inline-flex items-center gap-1.5 text-sm font-bold text-h-accent hover:underline">
-                Yana {g.items.length - items.length} ta brend <ArrowRight className="size-4" />
+                {tr("Yana {0} ta brend", g.items.length - items.length)}{" "}<ArrowRight className="size-4" />
               </button>
             )}
           </section>
@@ -70,9 +73,9 @@ function BrandRow({ item: it, onPick }: { item: ShowItem; onPick?: () => void })
       <span className="size-10 overflow-hidden rounded-xl text-[10px]">{it.logo}</span>
       <span className="min-w-0">
         <b className="block truncate font-extrabold leading-tight text-h-ink">{it.name}</b>
-        <small className="text-sm text-h-soft">{it.soldOut ? "Hozircha tugagan" : `${it.count} ta tarif`}</small>
+        <small className="text-sm text-h-soft">{it.soldOut ? tr("Hozircha tugagan") : tr("{0} ta tarif", it.count)}</small>
       </span>
-      <span className="whitespace-nowrap text-right text-lg font-black italic text-h-gold">{it.price !== null ? `${formatPrice(it.price)} dan` : "—"}</span>
+      <span className="whitespace-nowrap text-right text-lg font-black italic text-h-gold">{it.price !== null ? tr("{0} dan", formatPrice(it.price)) : "—"}</span>
       <Plus />
     </>
   );
@@ -95,11 +98,11 @@ export function ProductRow({ product: p, color, favorite, onFavorite }: { produc
   const meta = [
     sellers.find((s) => s.id === p.seller)?.short,
     durationText(p.durations[0], p.duration_unit),
-    soldOut ? "Hozircha tugagan" : stockLabel(p),
+    soldOut ? tr("Hozircha tugagan") : stockLabel(p),
   ].filter(Boolean);
   const price = (
     <>
-      <span className="whitespace-nowrap text-lg font-black italic text-h-gold">{formatPrice(p.price)} so‘m</span>
+      <span className="whitespace-nowrap text-lg font-black italic text-h-gold">{tr("{0} so‘m", formatPrice(p.price))}</span>
       {p.old_price && <span className="whitespace-nowrap text-xs text-h-soft line-through">{formatPrice(p.old_price)}</span>}
     </>
   );
@@ -121,7 +124,7 @@ export function ProductRow({ product: p, color, favorite, onFavorite }: { produc
       </div>
       <p className="hidden flex-col items-end sm:flex">{price}</p>
       <button
-        aria-label={favorite ? "Sevimlilardan olib tashlash" : "Sevimlilarga qo‘shish"}
+        aria-label={favorite ? tr("Sevimlilardan olib tashlash") : tr("Sevimlilarga qo‘shish")}
         aria-pressed={favorite}
         onClick={onFavorite}
         className={`relative z-10 grid size-9 place-items-center rounded-full transition hover:text-rose-500 ${favorite ? "text-rose-500" : "text-h-soft"}`}

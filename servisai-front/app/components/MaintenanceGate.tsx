@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { api, type User } from "../lib/api";
 import SupportLink, { useSupport } from "./SupportLink";
+import { tr } from "../lib/i18n";
 
 type SiteStatus = { maintenance: boolean };
 
@@ -70,7 +71,7 @@ function Ticker({
   reverse?: boolean;
   className: string;
 }) {
-  const text = LINE.repeat(4);
+  const text = tr(LINE).repeat(4);
   return (
     <div className={`overflow-hidden whitespace-nowrap py-3 ${className}`}>
       <div
@@ -101,10 +102,10 @@ function MaintenanceScreen({
       <main className="relative flex flex-1 flex-col items-center justify-center px-6 py-6 text-center">
         <Mechanic />
         <h1 className="mt-2 max-w-4xl text-3xl font-extrabold leading-tight sm:text-5xl">
-          Profilaktika ishlari olib borilmoqda
+          {tr("Profilaktika ishlari olib borilmoqda")}
         </h1>
         <p className="mt-4 max-w-xl text-lg text-blue-100/80 sm:text-xl">
-          Tez orada ishga tushiriladi. Noqulaylik uchun uzr so‘raymiz!
+          {tr("Tez orada ishga tushiriladi. Noqulaylik uchun uzr so‘raymiz!")}
         </p>
         <div className="mt-6 flex items-center gap-2" aria-hidden>
           {[0, 1, 2].map((i) => (
@@ -117,14 +118,14 @@ function MaintenanceScreen({
         </div>
         <div className="mt-8 flex flex-wrap justify-center gap-3">
           <SupportLink className="rounded-xl bg-white/10 px-6 py-3 text-sm font-semibold ring-1 ring-white/20 transition hover:bg-white/20">
-            Savollar bo‘lsa: @{support}
+            {tr("Savollar bo‘lsa: @{0}", support)}
           </SupportLink>
           {isAdmin && (
             <Link
               href="/admin"
               className="rounded-xl bg-[#1557ff] px-6 py-3 text-sm font-semibold transition hover:bg-[#0b3fd1]"
             >
-              Admin panel → saytni yoqish
+              {tr("Admin panel → saytni yoqish")}
             </Link>
           )}
         </div>
@@ -154,7 +155,7 @@ function Mechanic() {
       viewBox="0 0 320 220"
       className="h-52 w-auto sm:h-64"
       role="img"
-      aria-label="Usta ta’mirlash ishlarini olib bormoqda"
+      aria-label={tr("Usta ta’mirlash ishlarini olib bormoqda")}
     >
       {/* Orqadagi aylanuvchi g‘ildiraklar */}
       <g className="mt-gear-slow" style={{ transformOrigin: "250px 62px" }}>

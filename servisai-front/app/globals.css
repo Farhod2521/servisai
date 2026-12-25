@@ -26,7 +26,7 @@
   --color-h-line: var(--h-line);
   --color-h-panel: var(--h-panel);
   --color-h-gold: var(--h-gold);
-  --font-sans: var(--font-poppins);
+  --font-sans: var(--font-cyrillic), var(--font-poppins);
 }
 
 html {
@@ -48,7 +48,7 @@ html {
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: var(--font-poppins), system-ui, sans-serif;
+  font-family: var(--font-cyrillic), var(--font-poppins), system-ui, sans-serif;
 }
 
 /* ---------- Qorong‘i rejim ----------

@@ -1,3 +1,5 @@
+import { tr, trServer } from "./i18n";
+
 // Brauzer so‘rovlari Next.js rewrites orqali backendga yo‘naltiriladi (next.config.ts), shuning uchun nisbiy yo‘l
 const API_BASE = "/api";
 const TOKEN_KEY = "servisai_token";
@@ -305,10 +307,10 @@ export async function api<T>(path: string, init: RequestInit & { json?: unknown 
     body: json !== undefined ? JSON.stringify(json) : rest.body,
   });
   if (!res.ok) {
-    let message = "Xatolik yuz berdi, qaytadan urinib ko‘ring";
+    let message = tr("Xatolik yuz berdi, qaytadan urinib ko‘ring");
     try {
       const data = await res.json();
-      if (typeof data.detail === "string") message = data.detail;
+      if (typeof data.detail === "string") message = trServer(data.detail);
     } catch {
       /* JSON emas */
     }

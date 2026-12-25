@@ -7,7 +7,8 @@ import Confetti from "../../components/Confetti";
 import { CartFilled, Clock, Close, Copy, Send, Wallet } from "../../components/icons";
 import { formatPrice } from "../catalog-data";
 import NumberOrder from "./NumberOrder";
-import { api, ApiError, type OrderDetail } from "../../lib/api";
+import { api, ApiError, type OrderDetail } from "../../lib/api";
+import { tr, trName, trServer } from "../../lib/i18n";
 
 // To‘lov tizimi ulanmaguncha to‘lov operator orqali Telegramda amalga oshiriladi
 const SUPPORT_URL = "https://t.me/Servisaiuz";
@@ -51,11 +52,11 @@ export default function BuyButton({
   const overStock = stock !== null && qty > stock;
   const tooMany = stock === null && qty > MAX_QUANTITY;
   const qtyProblem = overStock
-    ? `Bazada faqat ${stock} ta bor`
+    ? tr("Bazada faqat {0} ta bor", stock)
     : tooMany
-      ? `Bir buyurtmada ${MAX_QUANTITY} tagacha olish mumkin`
+      ? tr("Bir buyurtmada {0} tagacha olish mumkin", MAX_QUANTITY)
       : qty < 1
-        ? "Sonini kiriting"
+        ? tr("Sonini kiriting")
         : null;
   const total = price * Math.max(qty, 1);
   const inputRows = input.split("\n").filter((l) => l.trim()).length;
@@ -63,13 +64,13 @@ export default function BuyButton({
     needsInput === "username"
       ? /^@?[A-Za-z][A-Za-z0-9_]{3,31}$/.test(input.trim())
         ? null
-        : "Qabul qiluvchining Telegram @username ini kiriting"
+        : tr("Qabul qiluvchining Telegram @username ini kiriting")
       : needsInput === "email"
       ? /^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(input.trim())
         ? null
-        : "Obuna biriktiriladigan email manzilni kiriting"
+        : tr("Obuna biriktiriladigan email manzilni kiriting")
       : needsInput === "accounts" && inputRows !== qty
-        ? `${qty} ta akkaunt ma’lumotini kiriting (har qatorga bittadan)`
+        ? tr("{0} ta akkaunt ma’lumotini kiriting (har qatorga bittadan)", qty)
         : null;
 
   const setQty = (n: number) => {
@@ -113,11 +114,11 @@ export default function BuyButton({
     if (order.status === "cancelled") {
       return (
         <div className="mt-5 rounded-2xl bg-rose-50 p-4 text-sm text-rose-900 ring-1 ring-rose-100">
-          <p className="font-semibold">😔 Buyurtma {order.number} bajarilmadi</p>
-          <p className="mt-1 text-rose-800/80">{order.events.at(-1)?.note ?? "Mablag‘ hisobingizga qaytarildi."}</p>
+          <p className="font-semibold">{tr("😔 Buyurtma {0} bajarilmadi", order.number)}</p>
+          <p className="mt-1 text-rose-800/80">{trServer(order.events.at(-1)?.note ?? "") || tr("Mablag‘ hisobingizga qaytarildi.")}</p>
           <div className="mt-3 flex flex-wrap gap-2">
             <button onClick={() => setOrder(null)} className="rounded-lg bg-rose-600 px-4 py-2 font-semibold text-white hover:bg-rose-700">
-              Boshqasini tanlash
+              {tr("Boshqasini tanlash")}
             </button>
             <a
               href={SUPPORT_URL}
@@ -125,7 +126,7 @@ export default function BuyButton({
               rel="noopener noreferrer"
               className="flex items-center gap-1.5 rounded-lg bg-white px-4 py-2 font-semibold text-rose-700 ring-1 ring-rose-200"
             >
-              <Send className="size-4" /> Operatorga yozish
+              <Send className="size-4" />{" "}{tr("Operatorga yozish")}
             </a>
           </div>
         </div>
@@ -140,17 +141,17 @@ export default function BuyButton({
         <>
           {showDelivery && <DeliveredModal order={order} onClose={() => setShowDelivery(false)} />}
           <div className="mt-5 rounded-2xl bg-gradient-to-br from-emerald-50 to-sky-50 p-4 text-sm ring-1 ring-emerald-100">
-            <p className="font-bold text-emerald-900">🎉 Buyurtma {order.number} tayyor!</p>
-            <p className="mt-1 text-emerald-800/80">Ma’lumotlar «Buyurtmalarim» bo‘limida va Telegram botda saqlandi.</p>
+            <p className="font-bold text-emerald-900">{tr("🎉 Buyurtma {0} tayyor!", order.number)}</p>
+            <p className="mt-1 text-emerald-800/80">{tr("Ma’lumotlar «Buyurtmalarim» bo‘limida va Telegram botda saqlandi.")}</p>
             <div className="mt-3 flex flex-wrap gap-2">
               <button
                 onClick={() => setShowDelivery(true)}
                 className="rounded-lg bg-emerald-600 px-4 py-2 font-semibold text-white transition hover:bg-emerald-700"
               >
-                Ma’lumotni ko‘rish
+                {tr("Ma’lumotni ko‘rish")}
               </button>
               <Link href="/profil?tab=buyurtmalar" className="rounded-lg bg-white px-4 py-2 font-semibold text-emerald-700 ring-1 ring-emerald-200">
-                Buyurtmalarim
+                {tr("Buyurtmalarim")}
               </Link>
             </div>
           </div>
@@ -161,21 +162,20 @@ export default function BuyButton({
     return (
       <div className="mt-5 rounded-2xl bg-emerald-50 p-4 text-sm text-emerald-900">
         <p className="font-semibold">
-          ✅ Buyurtma {order.number} qabul qilindi!{order.quantity > 1 && ` (${order.quantity} ta)`}
+          {tr("✅ Buyurtma {0} qabul qilindi!", order.number)}{order.quantity > 1 && tr(" ({0} ta)", order.quantity)}
         </p>
         <p className="mt-1 text-emerald-800/80">
-          {formatPrice(order.price)} so‘m hisobingizdan yechildi. Tez orada ma’lumotlarni «Buyurtmalarim» bo‘limiga va Telegram bot
-          orqali yuboramiz.
+          {tr("{0} so‘m hisobingizdan yechildi. Tez orada ma’lumotlarni «Buyurtmalarim» bo‘limiga va Telegram bot orqali yuboramiz.", formatPrice(order.price))}
         </p>
         <p className="mt-3 flex items-center gap-2 rounded-xl bg-white/70 px-3 py-2 font-semibold text-emerald-900">
-          <Clock className="size-4 shrink-0" /> Yetkazib berish vaqti: {deliveryTime}
+          <Clock className="size-4 shrink-0" />{" "}{tr("Yetkazib berish vaqti: {0}", deliveryTime)}
         </p>
         <div className="mt-3 flex flex-wrap gap-2">
           <Link
             href="/profil?tab=buyurtmalar"
             className="rounded-lg bg-emerald-600 px-4 py-2 font-semibold text-white transition hover:bg-emerald-700"
           >
-            Buyurtmalarimni ko‘rish
+            {tr("Buyurtmalarimni ko‘rish")}
           </Link>
           <a
             href={SUPPORT_URL}
@@ -183,7 +183,7 @@ export default function BuyButton({
             rel="noopener noreferrer"
             className="flex items-center gap-1.5 rounded-lg bg-white px-4 py-2 font-semibold text-emerald-700 ring-1 ring-emerald-200"
           >
-            <Send className="size-4" /> Operatorga yozish
+            <Send className="size-4" />{" "}{tr("Operatorga yozish")}
           </a>
         </div>
       </div>
@@ -200,10 +200,10 @@ export default function BuyButton({
         <label className="mt-5 block">
           <span className="text-sm font-semibold">
             {needsInput === "username"
-              ? "Kimga yuboramiz? (Telegram @username)"
+              ? tr("Kimga yuboramiz? (Telegram @username)")
               : needsInput === "email"
-                ? "Obuna biriktiriladigan email"
-                : `Akkaunt ma’lumoti (${qty} ta, har qatorga bittadan)`}
+                ? tr("Obuna biriktiriladigan email")
+                : tr("Akkaunt ma’lumoti ({0} ta, har qatorga bittadan)", qty)}
           </span>
           {needsInput === "username" ? (
             <input
@@ -245,10 +245,10 @@ export default function BuyButton({
           )}
           <span className="mt-1 block text-xs text-slate-500">
             {needsInput === "username"
-              ? "Stars yoki Premium shu akkauntga yuboriladi. O‘zingizga olsangiz — o‘z username’ingizni yozing."
+              ? tr("Stars yoki Premium shu akkauntga yuboriladi. O‘zingizga olsangiz — o‘z username’ingizni yozing.")
               : needsInput === "email"
-                ? "Shu emailga obuna taklifi yuboriladi."
-              : "Obuna shu akkaunt(lar)ga faollashtiriladi. Ma’lumotlar faqat xarid uchun ishlatiladi."}
+                ? tr("Shu emailga obuna taklifi yuboriladi.")
+              : tr("Obuna shu akkaunt(lar)ga faollashtiriladi. Ma’lumotlar faqat xarid uchun ishlatiladi.")}
           </span>
         </label>
       )}
@@ -257,13 +257,13 @@ export default function BuyButton({
       <div className="mt-5 flex items-end justify-between gap-3">
         {fixedQuantity ? (
           <p className="text-sm text-slate-500">
-            Bir martada <b className="text-slate-800">{fixedQuantity} ta</b>
+            {tr("Bir martada")}{" "}<b className="text-slate-800">{tr("{0} ta", fixedQuantity)}</b>
           </p>
         ) : (
         <div>
-          <p className="text-sm font-semibold">Soni</p>
+          <p className="text-sm font-semibold">{tr("Soni")}</p>
           <div className={`mt-1.5 flex w-fit items-center overflow-hidden rounded-xl ring-1 ${qtyProblem && qty > 0 ? "ring-rose-300" : "ring-slate-200"}`}>
-            <button type="button" aria-label="Kamaytirish" onClick={() => setQty(qty - 1)} disabled={qty <= 1} className={stepBtn}>
+            <button type="button" aria-label={tr("Kamaytirish")} onClick={() => setQty(qty - 1)} disabled={qty <= 1} className={stepBtn}>
               −
             </button>
             <input
@@ -274,42 +274,42 @@ export default function BuyButton({
               }}
               onBlur={() => qty < 1 && setQtyText("1")}
               inputMode="numeric"
-              aria-label="Soni"
+              aria-label={tr("Soni")}
               className="h-11 w-14 border-x border-slate-200 text-center font-semibold outline-none"
             />
-            <button type="button" aria-label="Ko‘paytirish" onClick={() => setQty(qty + 1)} disabled={qty >= maxQty} className={stepBtn}>
+            <button type="button" aria-label={tr("Ko‘paytirish")} onClick={() => setQty(qty + 1)} disabled={qty >= maxQty} className={stepBtn}>
               +
             </button>
           </div>
         </div>
         )}
         <div className="text-right">
-          <p className="text-sm text-slate-500">{qty > 1 ? `${qty} × ${formatPrice(price)} so‘m` : "Jami"}</p>
-          <p className="whitespace-nowrap text-xl font-extrabold sm:text-2xl">{formatPrice(total)} so‘m</p>
+          <p className="text-sm text-slate-500">{qty > 1 ? tr("{0} × {1} so‘m", qty, formatPrice(price)) : tr("Jami")}</p>
+          <p className="whitespace-nowrap text-xl font-extrabold sm:text-2xl">{tr("{0} so‘m", formatPrice(total))}</p>
         </div>
       </div>
       {qtyProblem && qty > 0 && (
         <p className="mt-2 rounded-xl bg-rose-50 px-4 py-2.5 text-sm font-semibold text-rose-600">
-          {qtyProblem}. Sonini {maxQty} tagacha kamaytiring.
+          {tr("{0}. Sonini {1} tagacha kamaytiring.", qtyProblem, maxQty)}
         </p>
       )}
 
       {user && (
         <div className="mt-4 flex items-center justify-between rounded-xl bg-slate-50 px-4 py-2.5 text-sm">
           <span className="flex items-center gap-2 text-slate-600">
-            <Wallet className="size-4 text-brand" /> Hisobingiz
+            <Wallet className="size-4 text-brand" />{" "}{tr("Hisobingiz")}
           </span>
-          <span className="font-semibold">{formatPrice(user.balance)} so‘m</span>
+          <span className="font-semibold">{tr("{0} so‘m", formatPrice(user.balance))}</span>
         </div>
       )}
       {user && short > 0 && !qtyProblem ? (
         <>
-          <p className="mt-3 text-center text-sm text-rose-600">Hisobingizda yana {formatPrice(short)} so‘m yetishmayapti</p>
+          <p className="mt-3 text-center text-sm text-rose-600">{tr("Hisobingizda yana {0} so‘m yetishmayapti", formatPrice(short))}</p>
           <Link
             href="/profil?tab=hisob"
             className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-brand py-3.5 text-sm font-semibold text-white shadow-lg shadow-blue-600/25 transition hover:bg-brand-dark"
           >
-            <Wallet className="size-4.5" /> Hisobni to‘ldirish
+            <Wallet className="size-4.5" />{" "}{tr("Hisobni to‘ldirish")}
           </Link>
         </>
       ) : (
@@ -319,7 +319,7 @@ export default function BuyButton({
           className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-brand py-3.5 text-sm font-semibold text-white shadow-lg shadow-blue-600/25 transition hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-50"
         >
           <CartFilled className="size-4.5" />{" "}
-          {busy ? "Yuborilmoqda..." : user ? `Hisobdan to‘lab sotib olish${qty > 1 ? ` (${qty} ta)` : ""}` : "Sotib olish"}
+          {busy ? tr("Yuborilmoqda...") : user ? tr("Hisobdan to‘lab sotib olish{0}", qty > 1 ? tr(" ({0} ta)", qty) : "") : tr("Sotib olish")}
         </button>
       )}
       <a
@@ -328,14 +328,14 @@ export default function BuyButton({
         rel="noopener noreferrer"
         className="mt-2.5 flex w-full items-center justify-center gap-2 rounded-xl py-3 text-sm font-semibold text-slate-700 ring-1 ring-slate-200 transition hover:ring-brand"
       >
-        <Send className="size-4" /> Savol bo‘lsa — Telegram
+        <Send className="size-4" />{" "}{tr("Savol bo‘lsa — Telegram")}
       </a>
       {error && (
         <p className="mt-3 rounded-xl bg-rose-50 px-4 py-2.5 text-sm text-rose-600">
-          {error.text}{" "}
+          {tr(error.text)}{" "}
           {error.topUp && (
             <Link href="/profil?tab=hisob" className="font-semibold underline">
-              Hisobni to‘ldirish
+              {tr("Hisobni to‘ldirish")}
             </Link>
           )}
         </p>
@@ -382,7 +382,7 @@ function DeliveredModal({ order, onClose }: { order: OrderDetail; onClose: () =>
         >
           <div className="relative bg-gradient-to-br from-emerald-400 via-teal-400 to-sky-500 px-6 pb-8 pt-7 text-center text-white">
             <button
-              aria-label="Yopish"
+              aria-label={tr("Yopish")}
               onClick={onClose}
               className="absolute right-4 top-4 grid size-9 place-items-center rounded-full bg-white/20 hover:bg-white/30"
             >
@@ -390,22 +390,22 @@ function DeliveredModal({ order, onClose }: { order: OrderDetail; onClose: () =>
             </button>
             <div className="mx-auto grid size-20 place-items-center rounded-full bg-white/25 text-5xl ring-8 ring-white/10">🎉</div>
             <h2 id="delivered-title" className="mt-4 text-2xl font-extrabold">
-              Tabriklaymiz!
+              {tr("Tabriklaymiz!")}
             </h2>
-            <p className="mt-1 text-white/90">Buyurtmangiz tayyor</p>
+            <p className="mt-1 text-white/90">{tr("Buyurtmangiz tayyor")}</p>
           </div>
 
           <div className="-mt-4 rounded-t-[2rem] bg-white px-6 pb-6 pt-6">
             <p className="flex flex-wrap justify-center gap-x-2 text-center text-sm text-slate-500">
-              <span className="font-semibold text-slate-700">{order.product_name}</span>
+              <span className="font-semibold text-slate-700">{trName(order.product_name)}</span>
               {order.quantity > 1 && <span>× {order.quantity}</span>}
               <span>· {order.number}</span>
-              <span>· {formatPrice(order.price)} so‘m</span>
+              <span>{tr("· {0} so‘m", formatPrice(order.price))}</span>
             </p>
 
             <label className="mt-5 block">
               <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                {items.length > 1 ? `Sizning havolalaringiz (${items.length} ta)` : "Sizning havolangiz"}
+                {items.length > 1 ? tr("Sizning havolalaringiz ({0} ta)", items.length) : tr("Sizning havolangiz")}
               </span>
               <textarea
                 readOnly
@@ -423,7 +423,7 @@ function DeliveredModal({ order, onClose }: { order: OrderDetail; onClose: () =>
                   copied ? "bg-emerald-600 shadow-emerald-600/25" : "bg-brand shadow-blue-600/25 hover:bg-brand-dark"
                 }`}
               >
-                <Copy className="size-4" /> {copied ? "Nusxalandi ✓" : "Nusxalash"}
+                <Copy className="size-4" /> {copied ? tr("Nusxalandi ✓") : tr("Nusxalash")}
               </button>
               {singleUrl && (
                 <a
@@ -432,13 +432,13 @@ function DeliveredModal({ order, onClose }: { order: OrderDetail; onClose: () =>
                   rel="noopener noreferrer"
                   className="flex items-center justify-center rounded-xl py-3 text-sm font-semibold text-slate-700 ring-1 ring-slate-200 transition hover:ring-brand"
                 >
-                  Havolani ochish ↗
+                  {tr("Havolani ochish ↗")}
                 </a>
               )}
             </div>
 
             <p className="mt-4 rounded-xl bg-slate-50 px-4 py-3 text-center text-xs leading-relaxed text-slate-500">
-              Bu ma’lumot «Buyurtmalarim» bo‘limida saqlanadi va Telegram botga ham yuborildi.
+              {tr("Bu ma’lumot «Buyurtmalarim» bo‘limida saqlanadi va Telegram botga ham yuborildi.")}
             </p>
 
             <div className="mt-4 flex gap-2">
@@ -446,10 +446,10 @@ function DeliveredModal({ order, onClose }: { order: OrderDetail; onClose: () =>
                 href="/profil?tab=buyurtmalar"
                 className="flex-1 rounded-xl py-2.5 text-center text-sm font-semibold text-brand ring-1 ring-brand/30 hover:bg-brand-soft"
               >
-                Buyurtmalarim
+                {tr("Buyurtmalarim")}
               </Link>
               <button onClick={onClose} className="flex-1 rounded-xl bg-slate-100 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-200">
-                Yopish
+                {tr("Yopish")}
               </button>
             </div>
           </div>

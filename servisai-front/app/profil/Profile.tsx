@@ -23,7 +23,8 @@ import { Card, Empty, ErrorText } from "./ui";
 import ReferralTab from "./ReferralTab";
 import WalletTab from "./WalletTab";
 import Linkify from "../components/Linkify";
-import { useDialog } from "../components/Dialogs";
+import { useDialog } from "../components/Dialogs";
+import { tr, trName, trServer } from "../lib/i18n";
 
 const tabs = [
   { id: "profil", label: "Profil", icon: UserIcon },
@@ -50,13 +51,13 @@ export default function Profile() {
         <div className="mx-auto grid size-14 place-items-center rounded-full bg-brand-soft text-brand">
           <UserIcon className="size-7" />
         </div>
-        <h1 className="mt-4 text-2xl font-bold">Profilga kirish</h1>
-        <p className="mt-2 text-sm text-slate-500">Buyurtmalaringiz va ularning tarixini ko‘rish uchun tizimga kiring.</p>
+        <h1 className="mt-4 text-2xl font-bold">{tr("Profilga kirish")}</h1>
+        <p className="mt-2 text-sm text-slate-500">{tr("Buyurtmalaringiz va ularning tarixini ko‘rish uchun tizimga kiring.")}</p>
         <button
           onClick={() => openLogin()}
           className="mt-6 w-full rounded-xl bg-brand py-3 text-sm font-semibold text-white shadow-md shadow-blue-600/25 hover:bg-brand-dark"
         >
-          Tizimga kirish
+          {tr("Tizimga kirish")}
         </button>
       </div>
     );
@@ -83,14 +84,14 @@ export default function Profile() {
                 tab === id ? "bg-brand-soft text-brand" : "text-slate-700 hover:bg-slate-50"
               }`}
             >
-              <Icon className="size-4.5" /> {label}
+              <Icon className="size-4.5" /> {tr(label)}
             </button>
           ))}
           <button
             onClick={logout}
             className="flex shrink-0 items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium text-rose-600 hover:bg-rose-50 lg:mt-2 lg:border-t lg:border-slate-100 lg:pt-3"
           >
-            <LogOut className="size-4.5" /> Chiqish
+            <LogOut className="size-4.5" />{" "}{tr("Chiqish")}
           </button>
         </nav>
         <BotCard />
@@ -126,7 +127,7 @@ function BotCard() {
       <div className="flex items-start justify-between gap-3">
         <div>
           <p className="font-bold">ServisAI Bot</p>
-          <p className="mt-1 text-sm leading-snug text-slate-500">Telegram bot orqali ham buyurtma va balansingizni kuzating.</p>
+          <p className="mt-1 text-sm leading-snug text-slate-500">{tr("Telegram bot orqali ham buyurtma va balansingizni kuzating.")}</p>
         </div>
         <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-[#3b8cff] to-brand text-white shadow-lg shadow-blue-600/30">
           <Send className="size-6" />
@@ -138,7 +139,7 @@ function BotCard() {
         rel="noopener noreferrer"
         className="mt-4 inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-brand shadow-sm ring-1 ring-brand/30 transition hover:ring-brand"
       >
-        Botni ochish <ArrowRight className="size-4" />
+        {tr("Botni ochish")}{" "}<ArrowRight className="size-4" />
       </a>
     </div>
   );
@@ -148,7 +149,7 @@ function StatusBadge({ status }: { status: OrderStatus }) {
   const m = statusMeta[status];
   return (
     <span className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold ${m.className}`}>
-      <span className={`size-1.5 rounded-full ${m.dot}`} /> {m.label}
+      <span className={`size-1.5 rounded-full ${m.dot}`} /> {tr(m.label)}
     </span>
   );
 }
@@ -187,7 +188,7 @@ function ProfileTab({ user, onSelect }: { user: User; onSelect: (tab: Tab) => vo
         json: { full_name: name.trim(), phone: phone.trim() || null },
       });
       setUser(updated);
-      setMessage({ ok: true, text: "Ma’lumotlar saqlandi" });
+      setMessage({ ok: true, text: tr("Ma’lumotlar saqlandi") });
     } catch (err) {
       setMessage({ ok: false, text: (err as Error).message });
     } finally {
@@ -196,10 +197,10 @@ function ProfileTab({ user, onSelect }: { user: User; onSelect: (tab: Tab) => vo
   };
 
   const statItems: { label: string; value: string | number | undefined; tab: Tab }[] = [
-    { label: "Balans", value: `${formatPrice(user.balance)} so‘m`, tab: "hisob" },
-    { label: "Jami buyurtmalar", value: stats?.total_orders, tab: "buyurtmalar" },
-    { label: "Faol buyurtmalar", value: stats?.active_orders, tab: "buyurtmalar" },
-    { label: "Bajarilgan", value: stats?.completed_orders, tab: "buyurtmalar" },
+    { label: tr("Balans"), value: tr("{0} so‘m", formatPrice(user.balance)), tab: "hisob" },
+    { label: tr("Jami buyurtmalar"), value: stats?.total_orders, tab: "buyurtmalar" },
+    { label: tr("Faol buyurtmalar"), value: stats?.active_orders, tab: "buyurtmalar" },
+    { label: tr("Bajarilgan"), value: stats?.completed_orders, tab: "buyurtmalar" },
   ];
 
   const input =
@@ -214,7 +215,7 @@ function ProfileTab({ user, onSelect }: { user: User; onSelect: (tab: Tab) => vo
             onClick={() => onSelect(s.tab)}
             className="rounded-2xl bg-white p-4 text-left shadow-sm ring-1 ring-slate-100 transition hover:ring-brand"
           >
-            <p className="text-xs text-slate-500">{s.label}</p>
+            <p className="text-xs text-slate-500">{tr(s.label)}</p>
             {s.value === undefined ? (
               <span className="mt-2 block h-7 w-16 animate-pulse rounded bg-slate-100" />
             ) : (
@@ -224,14 +225,14 @@ function ProfileTab({ user, onSelect }: { user: User; onSelect: (tab: Tab) => vo
         ))}
       </div>
 
-      <Card title="Shaxsiy ma’lumotlar">
+      <Card title={tr("Shaxsiy ma’lumotlar")}>
         <form onSubmit={save} className="grid gap-4 sm:grid-cols-2">
           <label className="text-sm font-medium text-slate-700">
-            Ism familiya
+            {tr("Ism familiya")}
             <input value={name} onChange={(e) => setName(e.target.value)} required maxLength={255} className={input} />
           </label>
           <label className="text-sm font-medium text-slate-700">
-            Telefon raqam
+            {tr("Telefon raqam")}
             <input
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
@@ -245,7 +246,7 @@ function ProfileTab({ user, onSelect }: { user: User; onSelect: (tab: Tab) => vo
             <input value={user.email ?? "—"} disabled className={`${input} bg-slate-50 text-slate-500`} />
           </label>
           <label className="text-sm font-medium text-slate-700">
-            Ro‘yxatdan o‘tgan sana
+            {tr("Ro‘yxatdan o‘tgan sana")}
             <input value={formatDate(user.created_at, false)} disabled className={`${input} bg-slate-50 text-slate-500`} />
           </label>
           <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
@@ -253,27 +254,27 @@ function ProfileTab({ user, onSelect }: { user: User; onSelect: (tab: Tab) => vo
               disabled={saving}
               className="rounded-xl bg-brand px-6 py-2.5 text-sm font-semibold text-white hover:bg-brand-dark disabled:opacity-60"
             >
-              {saving ? "Saqlanmoqda..." : "Saqlash"}
+              {saving ? tr("Saqlanmoqda...") : tr("Saqlash")}
             </button>
-            {message && <span className={`text-sm ${message.ok ? "text-emerald-600" : "text-rose-600"}`}>{message.text}</span>}
+            {message && <span className={`text-sm ${message.ok ? "text-emerald-600" : "text-rose-600"}`}>{tr(message.text)}</span>}
           </div>
         </form>
       </Card>
 
-      <Card title="Kirish usullari">
+      <Card title={tr("Kirish usullari")}>
         <ul className="divide-y divide-slate-100">
           {(googleEnabled || user.has_google) && (
             <li className="flex items-center gap-3 py-3">
               <GoogleLogo className="size-6" />
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-semibold">Google</p>
-                <p className="truncate text-xs text-slate-500">{user.has_google ? user.email : "Ulanmagan"}</p>
+                <p className="truncate text-xs text-slate-500">{user.has_google ? user.email : tr("Ulanmagan")}</p>
               </div>
               {user.has_google ? (
-                <span className="text-xs font-semibold text-emerald-600">Ulangan</span>
+                <span className="text-xs font-semibold text-emerald-600">{tr("Ulangan")}</span>
               ) : (
                 <button onClick={() => openLogin({ link: true })} className="text-sm font-semibold text-brand hover:underline">
-                  Ulash
+                  {tr("Ulash")}
                 </button>
               )}
             </li>
@@ -285,14 +286,14 @@ function ProfileTab({ user, onSelect }: { user: User; onSelect: (tab: Tab) => vo
             <div className="min-w-0 flex-1">
               <p className="text-sm font-semibold">Telegram</p>
               <p className="truncate text-xs text-slate-500">
-                {user.telegram_id ? (user.telegram_username ? `@${user.telegram_username}` : "Ulangan") : "Ulanmagan"}
+                {user.telegram_id ? (user.telegram_username ? `@${user.telegram_username}` : tr("Ulangan")) : tr("Ulanmagan")}
               </p>
             </div>
             {user.telegram_id ? (
-              <span className="text-xs font-semibold text-emerald-600">Ulangan</span>
+              <span className="text-xs font-semibold text-emerald-600">{tr("Ulangan")}</span>
             ) : (
               <button onClick={() => openLogin({ link: true })} className="text-sm font-semibold text-brand hover:underline">
-                Ulash
+                {tr("Ulash")}
               </button>
             )}
           </li>
@@ -306,10 +307,10 @@ function ProfileTab({ user, onSelect }: { user: User; onSelect: (tab: Tab) => vo
 
 const statusFilters: { id: OrderStatus | "all"; label: string }[] = [
   { id: "all", label: "Barchasi" },
-  { id: "pending", label: statusMeta.pending.label },
-  { id: "processing", label: statusMeta.processing.label },
-  { id: "completed", label: statusMeta.completed.label },
-  { id: "cancelled", label: statusMeta.cancelled.label },
+  { id: "pending", label: tr(statusMeta.pending.label) },
+  { id: "processing", label: tr(statusMeta.processing.label) },
+  { id: "completed", label: tr(statusMeta.completed.label) },
+  { id: "cancelled", label: tr(statusMeta.cancelled.label) },
 ];
 
 const PAGE_SIZE = 10;
@@ -357,7 +358,7 @@ function OrdersTab() {
   const replace = (o: Order) => setOrders((prev) => prev?.map((x) => (x.id === o.id ? o : x)) ?? null);
 
   return (
-    <Card title="Mening buyurtmalarim">
+    <Card title={tr("Mening buyurtmalarim")}>
       <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
         {statusFilters.map((f) => (
           <button
@@ -372,7 +373,7 @@ function OrdersTab() {
               filter === f.id ? "bg-brand text-white" : "bg-slate-50 text-slate-600 ring-1 ring-slate-200 hover:ring-brand"
             }`}
           >
-            {f.label}
+            {tr(f.label)}
           </button>
         ))}
       </div>
@@ -380,7 +381,7 @@ function OrdersTab() {
       <div className="mt-4 space-y-3">
         {error && <ErrorText text={error} />}
         {!orders && !error && [0, 1, 2].map((i) => <div key={i} className="h-20 animate-pulse rounded-2xl bg-slate-50" />)}
-        {orders?.length === 0 && <Empty text={filter === "all" ? "Sizda hali buyurtmalar yo‘q." : "Bu holatdagi buyurtmalar yo‘q."} />}
+        {orders?.length === 0 && <Empty text={filter === "all" ? tr("Sizda hali buyurtmalar yo‘q.") : tr("Bu holatdagi buyurtmalar yo‘q.")} />}
         {orders?.map((o) => (
           <OrderRow
             key={o.id}
@@ -395,7 +396,7 @@ function OrdersTab() {
             onClick={loadMore}
             className="w-full rounded-xl py-2.5 text-sm font-semibold text-brand ring-1 ring-slate-200 hover:ring-brand"
           >
-            Yana ko‘rsatish
+            {tr("Yana ko‘rsatish")}
           </button>
         )}
       </div>
@@ -443,10 +444,10 @@ function OrderRow({
   const { confirm, toast } = useDialog();
   const cancel = async () => {
     const ok = await confirm({
-      title: `${order.number} bekor qilinsinmi?`,
-      message: "Hisobdan to‘langan bo‘lsa, pul balansingizga qaytariladi.",
-      confirmText: "Ha, bekor qilish",
-      cancelText: "Yo‘q",
+      title: tr("{0} bekor qilinsinmi?", order.number),
+      message: tr("Hisobdan to‘langan bo‘lsa, pul balansingizga qaytariladi."),
+      confirmText: tr("Ha, bekor qilish"),
+      cancelText: tr("Yo‘q"),
       tone: "warning",
     });
     if (!ok) return;
@@ -455,7 +456,7 @@ function OrderRow({
       const d = await api<OrderDetail>(`/orders/${order.id}/cancel`, { method: "POST" });
       setDetail(d);
       onChange(d);
-      toast("Buyurtma bekor qilindi");
+      toast(tr("Buyurtma bekor qilindi"));
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -467,13 +468,13 @@ function OrderRow({
     <div className={`rounded-2xl ring-1 transition ${open ? "ring-brand/40" : "ring-slate-100 hover:ring-slate-200"}`}>
       <button onClick={onToggle} aria-expanded={open} className="flex w-full flex-wrap items-center gap-x-4 gap-y-2 p-4 text-left">
         <div className="min-w-0 flex-1">
-          <p className="truncate font-semibold">{order.product_name}</p>
+          <p className="truncate font-semibold">{trName(order.product_name)}</p>
           <p className="mt-0.5 text-xs text-slate-500">
             {order.number} · {formatDate(order.created_at)} · {durationText(order.duration_months, order.duration_unit)}
-            {order.quantity > 1 && ` · ${order.quantity} ta`}
+            {order.quantity > 1 && tr(" · {0} ta", order.quantity)}
           </p>
         </div>
-        <p className="font-bold">{formatPrice(order.price)} so‘m</p>
+        <p className="font-bold">{tr("{0} so‘m", formatPrice(order.price))}</p>
         <StatusBadge status={order.status} />
       </button>
 
@@ -484,15 +485,15 @@ function OrderRow({
           {detail && (
             <div className="grid gap-5 md:grid-cols-[1fr_1fr]">
               <div>
-                <p className="text-sm font-semibold">Buyurtma tarixi</p>
+                <p className="text-sm font-semibold">{tr("Buyurtma tarixi")}</p>
                 <Timeline
-                  items={[...detail.events].reverse().map((e) => ({ id: e.id, status: e.status, note: e.note, date: e.created_at }))}
+                  items={[...detail.events].reverse().map((e) => ({ id: e.id, status: e.status, note: trServer(e.note ?? ""), date: e.created_at }))}
                 />
               </div>
               <div className="space-y-3 text-sm">
                 {detail.delivery_info && (
                   <div className="rounded-xl bg-emerald-50 p-3.5">
-                    <p className="font-semibold text-emerald-800">Faollashtirish ma’lumotlari</p>
+                    <p className="font-semibold text-emerald-800">{tr("Faollashtirish ma’lumotlari")}</p>
                     <p className="mt-1 whitespace-pre-wrap break-words text-emerald-900">
                       <Linkify text={detail.delivery_info} />
                     </p>
@@ -500,7 +501,7 @@ function OrderRow({
                 )}
                 {detail.comment && (
                   <div className="rounded-xl bg-slate-50 p-3.5">
-                    <p className="font-semibold">Izoh</p>
+                    <p className="font-semibold">{tr("Izoh")}</p>
                     <p className="mt-1 whitespace-pre-wrap text-slate-600">{detail.comment}</p>
                   </div>
                 )}
@@ -510,7 +511,7 @@ function OrderRow({
                       href={`/mahsulotlar/${detail.product_id}`}
                       className="rounded-lg px-4 py-2 font-semibold text-brand ring-1 ring-slate-200 hover:ring-brand"
                     >
-                      Qayta xarid qilish
+                      {tr("Qayta xarid qilish")}
                     </Link>
                   )}
                   {detail.status === "pending" && (
@@ -519,7 +520,7 @@ function OrderRow({
                       disabled={cancelling}
                       className="rounded-lg px-4 py-2 font-semibold text-rose-600 ring-1 ring-rose-200 hover:bg-rose-50 disabled:opacity-60"
                     >
-                      {cancelling ? "Bekor qilinmoqda..." : "Bekor qilish"}
+                      {cancelling ? tr("Bekor qilinmoqda...") : tr("Bekor qilish")}
                     </button>
                   )}
                 </div>
@@ -544,8 +545,8 @@ function Timeline({
           {i < items.length - 1 && <span className="absolute left-[5px] top-4 h-full w-px bg-slate-200" />}
           <span className={`relative mt-1.5 size-[11px] shrink-0 rounded-full ring-4 ring-white ${statusMeta[e.status].dot}`} />
           <div className="min-w-0">
-            {e.title}
-            <p className="text-sm font-semibold">{statusMeta[e.status].label}</p>
+            {tr(e.title)}
+            <p className="text-sm font-semibold">{tr(statusMeta[e.status].label)}</p>
             {e.note && <p className="text-sm text-slate-600">{e.note}</p>}
             <p className="mt-0.5 text-xs text-slate-400">{formatDate(e.date)}</p>
           </div>
@@ -568,20 +569,20 @@ function HistoryTab() {
   }, []);
 
   return (
-    <Card title="Buyurtmalar tarixi">
+    <Card title={tr("Buyurtmalar tarixi")}>
       {error && <ErrorText text={error} />}
       {!items && !error && <div className="h-48 animate-pulse rounded-2xl bg-slate-50" />}
-      {items?.length === 0 && <Empty text="Tarix hozircha bo‘sh." />}
+      {items?.length === 0 && <Empty text={tr("Tarix hozircha bo‘sh.")} />}
       {items && items.length > 0 && (
         <Timeline
           items={items.map((h) => ({
             id: h.id,
             status: h.status,
-            note: h.note,
+            note: trServer(h.note ?? ""),
             date: h.created_at,
             title: (
               <p className="text-xs font-medium text-slate-500">
-                {h.order_number} · {h.product_name}
+                {h.order_number} · {trName(h.product_name)}
               </p>
             ),
           }))}

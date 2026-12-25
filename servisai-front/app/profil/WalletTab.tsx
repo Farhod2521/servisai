@@ -7,6 +7,7 @@ import { ArrowRight, ChevronDown, Clock, CloudUpload, Copy, Headset, Wallet as W
 import { formatPrice } from "../mahsulotlar/catalog-data";
 import { api, formatDate, topUpStatusMeta, type TopUp, type Transaction, type Wallet } from "../lib/api";
 import { Card, ErrorText } from "./ui";
+import { tr, trServer } from "../lib/i18n";
 
 const QUICK_AMOUNTS = [50000, 100000, 200000, 500000];
 // Admin tasdiqlashini kutayotganda holatni shu oraliqda yangilab turamiz
@@ -75,21 +76,21 @@ export default function WalletTab() {
         </div>
       )}
 
-      <Card title="To‘ldirish so‘rovlari">
+      <Card title={tr("To‘ldirish so‘rovlari")}>
         {!topups && <div className="h-20 animate-pulse rounded-2xl bg-slate-50" />}
-        {topups?.length === 0 && <p className="text-sm text-slate-500">Hali so‘rov yuborilmagan.</p>}
+        {topups?.length === 0 && <p className="text-sm text-slate-500">{tr("Hali so‘rov yuborilmagan.")}</p>}
         <ul className="divide-y divide-slate-100">
           {topups?.map((t) => (
             <li key={t.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-3">
               <div className="min-w-0 flex-1">
-                <p className="font-semibold">{formatPrice(t.amount)} so‘m</p>
+                <p className="font-semibold">{tr("{0} so‘m", formatPrice(t.amount))}</p>
                 <p className="text-xs text-slate-500">
                   #{t.id} · {formatDate(t.created_at)}
-                  {t.admin_note && ` · ${t.admin_note}`}
+                  {t.admin_note && ` · ${trServer(t.admin_note)}`}
                 </p>
               </div>
               <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${topUpStatusMeta[t.status].className}`}>
-                {topUpStatusMeta[t.status].label}
+                {tr(topUpStatusMeta[t.status].label)}
               </span>
             </li>
           ))}
@@ -97,25 +98,25 @@ export default function WalletTab() {
       </Card>
 
       <div id={HISTORY_ID} className="scroll-mt-24">
-        <Card title="Hisob tarixi">
+        <Card title={tr("Hisob tarixi")}>
           {!txs && <div className="h-20 animate-pulse rounded-2xl bg-slate-50" />}
-          {txs?.length === 0 && <p className="text-sm text-slate-500">Hisobda hali harakat bo‘lmagan.</p>}
+          {txs?.length === 0 && <p className="text-sm text-slate-500">{tr("Hisobda hali harakat bo‘lmagan.")}</p>}
           <ul className="divide-y divide-slate-100">
             {txs?.map((x) => (
               <li key={x.id} className="flex items-center gap-4 py-3">
                 <div className="min-w-0 flex-1">
-                  <p className="text-sm font-semibold">{txLabels[x.type]}</p>
+                  <p className="text-sm font-semibold">{tr(txLabels[x.type])}</p>
                   <p className="truncate text-xs text-slate-500">
                     {formatDate(x.created_at)}
-                    {x.note && ` · ${x.note}`}
+                    {x.note && ` · ${trServer(x.note)}`}
                   </p>
                 </div>
                 <div className="text-right">
                   <p className={`font-bold ${x.amount > 0 ? "text-emerald-600" : "text-slate-800"}`}>
                     {x.amount > 0 ? "+" : "−"}
-                    {formatPrice(Math.abs(x.amount))} so‘m
+                    {tr("{0} so‘m", formatPrice(Math.abs(x.amount)))}
                   </p>
-                  <p className="text-xs text-slate-400">Qoldiq: {formatPrice(x.balance_after)}</p>
+                  <p className="text-xs text-slate-400">{tr("Qoldiq: {0}", formatPrice(x.balance_after))}</p>
                 </div>
               </li>
             ))}
@@ -142,20 +143,20 @@ function BalanceHero({ balance }: { balance: number | null }) {
             <WalletIcon className="size-9" />
           </span>
           <div>
-            <p className="text-sm text-white/85">Hisobingizdagi mablag‘</p>
+            <p className="text-sm text-white/85">{tr("Hisobingizdagi mablag‘")}</p>
             {balance === null ? (
               <span className="mt-2 block h-12 w-56 animate-pulse rounded-xl bg-white/20" />
             ) : (
-              <p className="mt-1 text-4xl font-extrabold tracking-tight sm:text-5xl">{formatPrice(balance)} so‘m</p>
+              <p className="mt-1 text-4xl font-extrabold tracking-tight sm:text-5xl">{tr("{0} so‘m", formatPrice(balance))}</p>
             )}
-            <p className="mt-2 text-sm text-white/85">Xaridlar shu hisobdan to‘lanadi.</p>
+            <p className="mt-2 text-sm text-white/85">{tr("Xaridlar shu hisobdan to‘lanadi.")}</p>
           </div>
         </div>
         <button
           onClick={() => document.getElementById(HISTORY_ID)?.scrollIntoView({ behavior: "smooth" })}
           className="flex items-center gap-2 self-start rounded-2xl bg-white/15 px-5 py-3 text-sm font-semibold ring-1 ring-white/40 backdrop-blur transition hover:bg-white/25 sm:self-auto"
         >
-          Hisob tarixi <ArrowRight className="size-4" />
+          {tr("Hisob tarixi")}{" "}<ArrowRight className="size-4" />
         </button>
       </div>
     </div>
@@ -171,7 +172,7 @@ function cardBrand(number: string) {
   if (digits.startsWith("9860")) return { name: "Humo", logo: "HUMO", className: "text-[#0f8a5f]" };
   if (digits.startsWith("4")) return { name: "Visa", logo: "VISA", className: "italic text-[#1a1f71]" };
   if (/^5[1-5]/.test(digits) || /^2[2-7]/.test(digits)) return { name: "Mastercard", logo: "Mastercard", className: "text-[#eb001b]" };
-  return { name: "Bank kartasi", logo: null, className: "" };
+  return { name: tr("Bank kartasi"), logo: null, className: "" };
 }
 
 /** Rasmiy logolar (click.uz va cdn.payme.uz dan). Click yozuvi asli oq — yorug‘ fon uchun to‘q nusxasi ishlatiladi */
@@ -209,8 +210,8 @@ function TopUpForm({ wallet, onCreated }: { wallet: Wallet; onCreated: (t: TopUp
 
   const header = (
     <div>
-      <h2 className="text-2xl font-bold">Hisobni to‘ldirish</h2>
-      <p className="mt-1 text-slate-500">Qulay usulda balansingizni to‘ldiring va xizmatlardan foydalaning.</p>
+      <h2 className="text-2xl font-bold">{tr("Hisobni to‘ldirish")}</h2>
+      <p className="mt-1 text-slate-500">{tr("Qulay usulda balansingizni to‘ldiring va xizmatlardan foydalaning.")}</p>
     </div>
   );
 
@@ -219,9 +220,9 @@ function TopUpForm({ wallet, onCreated }: { wallet: Wallet; onCreated: (t: TopUp
       <div>
         {header}
         <p className="mt-4 rounded-2xl bg-slate-50 p-4 text-sm text-slate-600">
-          Hisobni to‘ldirish hozircha mavjud emas.{" "}
+          {tr("Hisobni to‘ldirish hozircha mavjud emas.")}{" "}
           <a href={ADMIN_TELEGRAM} target="_blank" rel="noopener noreferrer" className="font-semibold text-brand hover:underline">
-            Adminga murojaat qiling
+            {tr("Adminga murojaat qiling")}
           </a>
           .
         </p>
@@ -238,11 +239,11 @@ function TopUpForm({ wallet, onCreated }: { wallet: Wallet; onCreated: (t: TopUp
     setMessage(null);
     if (!f) return;
     if (!ACCEPTED.includes(f.type)) {
-      setMessage({ ok: false, text: "Chek JPG, PNG, WEBP rasm yoki PDF bo‘lishi kerak" });
+      setMessage({ ok: false, text: tr("Chek JPG, PNG, WEBP rasm yoki PDF bo‘lishi kerak") });
       return;
     }
     if (f.size > MAX_FILE_MB * 1024 * 1024) {
-      setMessage({ ok: false, text: `Fayl hajmi ${MAX_FILE_MB} MB dan oshmasligi kerak` });
+      setMessage({ ok: false, text: tr("Fayl hajmi {0} MB dan oshmasligi kerak", MAX_FILE_MB) });
       return;
     }
     setFile(f);
@@ -263,11 +264,11 @@ function TopUpForm({ wallet, onCreated }: { wallet: Wallet; onCreated: (t: TopUp
     e.preventDefault();
     setMessage(null);
     if (value < wallet.min_amount || value > wallet.max_amount) {
-      setMessage({ ok: false, text: `Summa ${formatPrice(wallet.min_amount)} – ${formatPrice(wallet.max_amount)} so‘m oralig‘ida bo‘lsin` });
+      setMessage({ ok: false, text: tr("Summa {0} – {1} so‘m oralig‘ida bo‘lsin", formatPrice(wallet.min_amount), formatPrice(wallet.max_amount)) });
       return;
     }
     if (!file) {
-      setMessage({ ok: false, text: "To‘lov chekining rasmini yuklang" });
+      setMessage({ ok: false, text: tr("To‘lov chekining rasmini yuklang") });
       return;
     }
     const form = new FormData();
@@ -280,7 +281,7 @@ function TopUpForm({ wallet, onCreated }: { wallet: Wallet; onCreated: (t: TopUp
       setAmount("");
       setFile(null);
       if (fileRef.current) fileRef.current.value = "";
-      setMessage({ ok: true, text: "Chek yuborildi! Admin tasdiqlagach, mablag‘ hisobingizga tushadi." });
+      setMessage({ ok: true, text: tr("Chek yuborildi! Admin tasdiqlagach, mablag‘ hisobingizga tushadi.") });
     } catch (err) {
       setMessage({ ok: false, text: (err as Error).message });
     } finally {
@@ -294,7 +295,7 @@ function TopUpForm({ wallet, onCreated }: { wallet: Wallet; onCreated: (t: TopUp
 
       {/* 1. To‘lov usuli */}
       <section>
-        <StepTitle n={1}>To‘lov usulini tanlang</StepTitle>
+        <StepTitle n={1}>{tr("To‘lov usulini tanlang")}</StepTitle>
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
           <div aria-checked="true" role="radio" className="flex items-start gap-3 rounded-2xl bg-brand-soft/40 p-4 ring-2 ring-brand">
             <span className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full ring-2 ring-brand">
@@ -304,26 +305,26 @@ function TopUpForm({ wallet, onCreated }: { wallet: Wallet; onCreated: (t: TopUp
               <WalletIcon className="size-5" />
             </span>
             <span>
-              <span className="block font-semibold">Bank karta orqali</span>
+              <span className="block font-semibold">{tr("Bank karta orqali")}</span>
               <span className="block text-sm text-slate-500">UzCard / Humo</span>
-              <span className="block text-xs text-slate-400">Qo‘lda o‘tkazib to‘lash</span>
+              <span className="block text-xs text-slate-400">{tr("Qo‘lda o‘tkazib to‘lash")}</span>
             </span>
           </div>
           <div
             aria-checked="false"
             aria-disabled="true"
             role="radio"
-            title="Tez kunda"
+            title={tr("Tez kunda")}
             className="relative flex cursor-not-allowed items-start gap-3 rounded-2xl bg-slate-50/60 p-4 ring-1 ring-slate-200"
           >
             <span className="mt-0.5 size-5 shrink-0 rounded-full ring-2 ring-slate-300" />
             <span className="min-w-0">
               <ClickPaymeLogos />
-              <span className="mt-1 block font-semibold text-slate-700">Click va Payme</span>
-              <span className="block text-xs text-slate-400">To‘lovlar avtomatik ulanadi</span>
+              <span className="mt-1 block font-semibold text-slate-700">{tr("Click va Payme")}</span>
+              <span className="block text-xs text-slate-400">{tr("To‘lovlar avtomatik ulanadi")}</span>
             </span>
             <span className="absolute right-3 top-3 rounded-full bg-violet-100 px-2.5 py-0.5 text-[11px] font-semibold text-violet-700">
-              Tez kunda
+              {tr("Tez kunda")}
             </span>
           </div>
         </div>
@@ -331,7 +332,7 @@ function TopUpForm({ wallet, onCreated }: { wallet: Wallet; onCreated: (t: TopUp
 
       {/* 2. Summa */}
       <section>
-        <StepTitle n={2}>O‘tkazgan summangiz</StepTitle>
+        <StepTitle n={2}>{tr("O‘tkazgan summangiz")}</StepTitle>
         <label className="mt-3 flex h-14 items-center rounded-2xl border border-slate-200 bg-white px-4 transition focus-within:border-brand focus-within:ring-4 focus-within:ring-brand/10">
           <input
             value={amount}
@@ -341,10 +342,10 @@ function TopUpForm({ wallet, onCreated }: { wallet: Wallet; onCreated: (t: TopUp
             }}
             inputMode="numeric"
             placeholder="100 000"
-            aria-label="Summa"
+            aria-label={tr("Summa")}
             className="min-w-0 flex-1 bg-transparent text-lg outline-none"
           />
-          <span className="text-slate-500">so‘m</span>
+          <span className="text-slate-500">{tr("so‘m")}</span>
         </label>
         <div className="mt-3 flex flex-wrap gap-2">
           {QUICK_AMOUNTS.map((q) => (
@@ -364,7 +365,7 @@ function TopUpForm({ wallet, onCreated }: { wallet: Wallet; onCreated: (t: TopUp
 
       {/* 3. Karta */}
       <section>
-        <StepTitle n={3}>To‘lov ma’lumotlari</StepTitle>
+        <StepTitle n={3}>{tr("To‘lov ma’lumotlari")}</StepTitle>
         {wallet.card_number && brand ? (
           <div className="mt-3 rounded-2xl bg-slate-50/80 p-2 ring-1 ring-slate-100">
             <div className="flex gap-1 p-1">
@@ -373,17 +374,17 @@ function TopUpForm({ wallet, onCreated }: { wallet: Wallet; onCreated: (t: TopUp
             <div className="mt-1 flex items-center gap-4 rounded-xl bg-white p-4 sm:p-5">
               <div className="min-w-0 flex-1">
                 <p className="flex items-center gap-2 text-sm text-slate-500">
-                  Karta raqami
+                  {tr("Karta raqami")}
                   <button
                     type="button"
                     onClick={copyCard}
-                    aria-label="Karta raqamini nusxalash"
-                    title="Nusxalash"
+                    aria-label={tr("Karta raqamini nusxalash")}
+                    title={tr("Nusxalash")}
                     className={`grid size-7 place-items-center rounded-lg transition ${copied ? "bg-emerald-50 text-emerald-600" : "text-brand hover:bg-brand-soft"}`}
                   >
                     {copied ? <span className="text-xs font-bold">✓</span> : <Copy className="size-4" />}
                   </button>
-                  {copied && <span className="text-xs font-semibold text-emerald-600">Nusxalandi</span>}
+                  {copied && <span className="text-xs font-semibold text-emerald-600">{tr("Nusxalandi")}</span>}
                 </p>
                 <p className="mt-1 whitespace-nowrap font-mono text-lg font-bold tracking-[0.1em] sm:text-2xl">{cardNumber}</p>
                 {wallet.card_holder && <p className="mt-1 text-sm text-slate-500">{wallet.card_holder}</p>}
@@ -396,13 +397,13 @@ function TopUpForm({ wallet, onCreated }: { wallet: Wallet; onCreated: (t: TopUp
             </div>
           </div>
         ) : (
-          <p className="mt-3 text-sm text-slate-500">Karta raqamini adminga yozib so‘rang.</p>
+          <p className="mt-3 text-sm text-slate-500">{tr("Karta raqamini adminga yozib so‘rang.")}</p>
         )}
       </section>
 
       {/* 4. Chek */}
       <section>
-        <StepTitle n={4}>Chek rasmini yuklang</StepTitle>
+        <StepTitle n={4}>{tr("Chek rasmini yuklang")}</StepTitle>
         <label
           onDragOver={(e) => {
             e.preventDefault();
@@ -420,7 +421,7 @@ function TopUpForm({ wallet, onCreated }: { wallet: Wallet; onCreated: (t: TopUp
         >
           {preview ? (
             // eslint-disable-next-line @next/next/no-img-element -- lokal blob preview
-            <img src={preview} alt="Chek" className="max-h-40 rounded-xl object-contain" />
+            <img src={preview} alt={tr("Chek")} className="max-h-40 rounded-xl object-contain" />
           ) : (
             <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-brand-soft text-brand">
               <CloudUpload className="size-6" />
@@ -428,10 +429,10 @@ function TopUpForm({ wallet, onCreated }: { wallet: Wallet; onCreated: (t: TopUp
           )}
           <span>
             <span className="block text-sm font-semibold text-slate-700">
-              {file ? file.name : "Rasmni tanlash uchun bosing yoki bu yerga sudrab tashlang"}
+              {file ? file.name : tr("Rasmni tanlash uchun bosing yoki bu yerga sudrab tashlang")}
             </span>
             <span className="mt-0.5 block text-xs text-slate-500">
-              {file ? "Boshqa fayl tanlash uchun bosing" : `JPG, PNG, PDF • ${MAX_FILE_MB} MB gacha`}
+              {file ? tr("Boshqa fayl tanlash uchun bosing") : tr("JPG, PNG, PDF • {0} MB gacha", MAX_FILE_MB)}
             </span>
           </span>
           <input ref={fileRef} type="file" accept={ACCEPTED.join(",")} className="sr-only" onChange={(e) => pickFile(e.target.files?.[0])} />
@@ -439,14 +440,14 @@ function TopUpForm({ wallet, onCreated }: { wallet: Wallet; onCreated: (t: TopUp
       </section>
 
       {message && (
-        <p className={`rounded-xl px-4 py-3 text-sm ${message.ok ? "bg-emerald-50 text-emerald-700" : "bg-rose-50 text-rose-600"}`}>{message.text}</p>
+        <p className={`rounded-xl px-4 py-3 text-sm ${message.ok ? "bg-emerald-50 text-emerald-700" : "bg-rose-50 text-rose-600"}`}>{tr(message.text)}</p>
       )}
 
       <button
         disabled={sending}
         className="flex w-full items-center justify-center gap-2 rounded-2xl bg-brand py-4 text-base font-semibold text-white shadow-lg shadow-blue-600/25 transition hover:bg-brand-dark disabled:opacity-60"
       >
-        {sending ? "Yuborilmoqda..." : "To‘lovni amalga oshirdim"}
+        {sending ? tr("Yuborilmoqda...") : tr("To‘lovni amalga oshirdim")}
         {!sending && <ArrowRight className="size-5" />}
       </button>
     </form>
@@ -473,14 +474,14 @@ function ComingSoonCard() {
         </span>
       </div>
 
-      <span className="inline-block rounded-full bg-indigo-100 px-3 py-1 text-xs font-semibold text-indigo-700">Tez kunda</span>
+      <span className="inline-block rounded-full bg-indigo-100 px-3 py-1 text-xs font-semibold text-indigo-700">{tr("Tez kunda")}</span>
       <div className="mt-4">
         <ClickPaymeLogos height="h-8" />
       </div>
-      <p className="mt-3 text-lg font-bold">To‘lovlar avtomatik ulanadi</p>
-      <p className="mt-2 max-w-[15rem] text-sm text-slate-500">Hisobni bir zumda, chek yuklamasdan to‘ldirish imkoniyati tez orada.</p>
+      <p className="mt-3 text-lg font-bold">{tr("To‘lovlar avtomatik ulanadi")}</p>
+      <p className="mt-2 max-w-[15rem] text-sm text-slate-500">{tr("Hisobni bir zumda, chek yuklamasdan to‘ldirish imkoniyati tez orada.")}</p>
       <span className="mt-4 inline-flex items-center gap-2 rounded-full bg-indigo-100/80 px-3 py-1 text-xs font-semibold text-indigo-700">
-        <span className="size-2 animate-pulse rounded-full bg-indigo-500" /> Ishlab chiqilmoqda
+        <span className="size-2 animate-pulse rounded-full bg-indigo-500" />{" "}{tr("Ishlab chiqilmoqda")}
       </span>
     </div>
   );
@@ -488,18 +489,18 @@ function ComingSoonCard() {
 
 function InfoCard() {
   const items = [
-    { icon: <Clock className="size-5" />, text: "Chek odatda bir necha daqiqada tekshiriladi va mablag‘ hisobingizga tushadi." },
+    { icon: <Clock className="size-5" />, text: tr("Chek odatda bir necha daqiqada tekshiriladi va mablag‘ hisobingizga tushadi.") },
     {
       icon: <span className="grid size-5 place-items-center rounded-full ring-2 ring-current text-[11px] font-bold">i</span>,
-      text: "Pul o‘tkazgandan so‘ng chekni yuklab, «To‘lovni amalga oshirdim» tugmasini bosing.",
+      text: tr("Pul o‘tkazgandan so‘ng chekni yuklab, «To‘lovni amalga oshirdim» tugmasini bosing."),
     },
     {
       icon: <Headset className="size-5" />,
       text: (
         <>
-          Savollar bo‘lsa,{" "}
+          {tr("Savollar bo‘lsa,")}{" "}
           <a href={ADMIN_TELEGRAM} target="_blank" rel="noopener noreferrer" className="font-semibold text-brand hover:underline">
-            biz bilan bog‘laning
+            {tr("biz bilan bog‘laning")}
           </a>
           .
         </>
@@ -508,12 +509,12 @@ function InfoCard() {
   ];
   return (
     <div className="rounded-3xl bg-white p-6 shadow-sm ring-1 ring-slate-100">
-      <p className="text-lg font-bold">Ma’lumot</p>
+      <p className="text-lg font-bold">{tr("Ma’lumot")}</p>
       <ul className="mt-4 space-y-4">
         {items.map((item, i) => (
           <li key={i} className="flex items-start gap-3 text-sm text-slate-600">
             <span className="grid size-9 shrink-0 place-items-center rounded-full bg-brand-soft text-brand">{item.icon}</span>
-            <span className="pt-2">{item.text}</span>
+            <span className="pt-2">{tr(item.text)}</span>
           </li>
         ))}
       </ul>
@@ -524,38 +525,38 @@ function InfoCard() {
 function WalletFaq({ wallet }: { wallet: Wallet }) {
   const items = [
     {
-      q: "Minimal to‘lov summasi qancha?",
-      a: `Eng kamida ${formatPrice(wallet.min_amount)} so‘m, eng ko‘pi bilan ${formatPrice(wallet.max_amount)} so‘m.`,
+      q: tr("Minimal to‘lov summasi qancha?"),
+      a: tr("Eng kamida {0} so‘m, eng ko‘pi bilan {1} so‘m.", formatPrice(wallet.min_amount), formatPrice(wallet.max_amount)),
     },
     {
-      q: "Hisob necha vaqtda to‘ldiriladi?",
-      a: "Chekni admin tekshirib tasdiqlagach, mablag‘ darhol hisobingizga tushadi. Bu sahifa holatni o‘zi yangilab turadi.",
+      q: tr("Hisob necha vaqtda to‘ldiriladi?"),
+      a: tr("Chekni admin tekshirib tasdiqlagach, mablag‘ darhol hisobingizga tushadi. Bu sahifa holatni o‘zi yangilab turadi."),
     },
     {
-      q: "Qaysi to‘lov usullarini qabul qilasiz?",
-      a: "Hozircha karta orqali o‘tkazma (Click, Payme, Uzum yoki bank ilovasi orqali). Click/Payme orqali avtomatik to‘lov tez kunda.",
+      q: tr("Qaysi to‘lov usullarini qabul qilasiz?"),
+      a: tr("Hozircha karta orqali o‘tkazma (Click, Payme, Uzum yoki bank ilovasi orqali). Click/Payme orqali avtomatik to‘lov tez kunda."),
     },
     {
-      q: "To‘lov tasdiqlanmasa nima qilish kerak?",
-      a: "Chek rad etilsa, sababi “To‘ldirish so‘rovlari” ro‘yxatida yoziladi. Savol bo‘lsa, Telegram orqali adminga yozing: @Servisaiuz.",
+      q: tr("To‘lov tasdiqlanmasa nima qilish kerak?"),
+      a: tr("Chek rad etilsa, sababi “To‘ldirish so‘rovlari” ro‘yxatida yoziladi. Savol bo‘lsa, Telegram orqali adminga yozing: @Servisaiuz."),
     },
   ];
   return (
     <div className="rounded-3xl bg-white p-6 shadow-sm ring-1 ring-slate-100">
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-        <p className="text-lg font-bold">Ko‘p so‘raladigan savollar</p>
+        <p className="text-lg font-bold">{tr("Ko‘p so‘raladigan savollar")}</p>
         <Link href="/#faq" className="flex shrink-0 items-center gap-1 text-sm font-semibold text-brand hover:underline">
-          Barchasini ko‘rish <ArrowRight className="size-4" />
+          {tr("Barchasini ko‘rish")}{" "}<ArrowRight className="size-4" />
         </Link>
       </div>
       <div className="mt-2 divide-y divide-slate-100">
         {items.map((f) => (
           <details key={f.q} className="group py-3">
             <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-sm text-slate-700 [&::-webkit-details-marker]:hidden">
-              {f.q}
+              {tr(f.q)}
               <ChevronDown className="size-4 shrink-0 text-slate-400 transition-transform group-open:rotate-180" />
             </summary>
-            <p className="mt-2 text-sm leading-relaxed text-slate-500">{f.a}</p>
+            <p className="mt-2 text-sm leading-relaxed text-slate-500">{tr(f.a)}</p>
           </details>
         ))}
       </div>

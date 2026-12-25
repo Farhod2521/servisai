@@ -1,16 +1,30 @@
 import * as T from "three";
 
-// Bosh sahifadagi 3D vitrina: har bir bo‘lim — aylanma vitrina, servislar chrom tagliklarda.
-// Tanlangan servis oldinga chiqadi, ko‘tariladi va aylanadi. Holat tashqaridan update() bilan beriladi,
-// harakatlar esa shu yerda silliq (vaqtga bog‘liq) hisoblanadi.
+// Bosh sahifadagi 3D vitrina. Markazda — neon halqali tagda katta oq yaltiroq plitka (tanlangan servis),
+// atrofida — kichikroq, qiya suzib turgan qo‘shni servislar. Fon shaffof: orqadagi to‘lqinlar ko‘rinadi.
+// Holat tashqaridan update() bilan beriladi, harakatlar shu yerda silliq hisoblanadi.
 
 export type WorldItem = { key: string; logo: HTMLCanvasElement };
-export type WorldGroup = { color: string; items: WorldItem[] };
+export type WorldGroup = { items: WorldItem[] };
 export type WorldState = { cat: number; sel: number[]; pop: number };
 
-const R = 6.2; // vitrina radiusi
 const cl = (x: number, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 const ease = (x: number) => x * x * (3 - 2 * x);
+
+// Qo‘shnilar joylashuvi: d — markazdan nechanchi (manfiy — chapda). [x, y, z, o‘lcham]
+const SLOTS: [number, number, number, number][] = [
+  [0, 1.8, 0.6, 1.18],
+  [2.55, 2.55, -1.2, 0.58],
+  [3.15, 1.05, 0.3, 0.64],
+  [4.2, 2.0, -2.4, 0],
+];
+function slot(d: number): [number, number, number, number] {
+  const a = Math.min(Math.abs(d), 3);
+  const i = Math.floor(a), f = a - i;
+  const p = SLOTS[i], q = SLOTS[Math.min(i + 1, 3)];
+  const s = Math.sign(d) || 1;
+  return [s * (p[0] + (q[0] - p[0]) * f), p[1] + (q[1] - p[1]) * f, p[2] + (q[2] - p[2]) * f, p[3] + (q[3] - p[3]) * f];
+}
 
 function canvasTex(w: number, h: number, draw: (g: CanvasRenderingContext2D, w: number, h: number) => void) {
   const c = document.createElement("canvas");
@@ -39,50 +53,45 @@ function roundedRect(r: number) {
 }
 
 export function createWorld(host: HTMLElement, groups: WorldGroup[], opts: { still: boolean }) {
-  const renderer = new T.WebGLRenderer({ antialias: true, alpha: false, powerPreference: "high-performance" });
+  const renderer = new T.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" });
+  renderer.setClearColor(0x000000, 0);
   renderer.toneMapping = T.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.1;
+  renderer.toneMappingExposure = 1.05;
   renderer.outputColorSpace = T.SRGBColorSpace;
   const canvas = renderer.domElement;
   canvas.style.cssText = "position:absolute;inset:0;width:100%;height:100%;display:block";
-  host.prepend(canvas);
+  host.appendChild(canvas);
 
   const scene = new T.Scene();
-  scene.background = new T.Color("#030925");
-  scene.fog = new T.Fog("#040c33", 14, 40);
-  const cam = new T.PerspectiveCamera(42, 1, 0.1, 120);
+  const cam = new T.PerspectiveCamera(40, 1, 0.1, 120);
 
-  // Chrom yuzalar uchun muhit aksi: yorqin panellardan iborat kichik sahna
+  // Yaltiroq yuzalar uchun muhit aksi: ko‘k-binafsha yorug‘lik panellari
   {
     const env = new T.Scene();
-    env.background = new T.Color("#0a1238");
+    env.background = new T.Color("#0b1033");
     const panel = (c: string, k: number, x: number, y: number, z: number, w: number, h: number, d: number) => {
       const m = new T.Mesh(new T.BoxGeometry(w, h, d), new T.MeshBasicMaterial({ color: new T.Color(c).multiplyScalar(k) }));
       m.position.set(x, y, z);
       env.add(m);
     };
-    panel("#ffffff", 9, 0, 9, 3, 10, 0.3, 2.5);
-    panel("#3aa0ff", 7, -9, 3, 2, 0.3, 7, 5);
-    panel("#8a4bff", 7, 9, 3, 2, 0.3, 7, 5);
-    panel("#ffffff", 5, 3, 4, 10, 1.2, 7, 0.3);
-    panel("#ffd21f", 3, -4, 2, 10, 0.7, 9, 0.3);
+    panel("#ffffff", 7, 0, 9, 3, 10, 0.3, 3);
+    panel("#4f7cff", 6, -9, 3, 2, 0.3, 7, 5);
+    panel("#a855f7", 6, 9, 3, 2, 0.3, 7, 5);
+    panel("#ffffff", 4, 2, 4, 10, 4, 6, 0.3);
     const pm = new T.PMREMGenerator(renderer);
-    scene.environment = pm.fromScene(env, 0.03).texture;
+    scene.environment = pm.fromScene(env, 0.04).texture;
     pm.dispose();
   }
 
-  scene.add(new T.HemisphereLight("#9ec0ff", "#0a0f3a", 0.6));
-  const key = new T.SpotLight("#ffffff", 160, 24, 0.55, 0.7, 1.6);
-  key.position.set(1.5, 9, 7);
-  scene.add(key, key.target);
-  const rim = new T.PointLight("#22d3ee", 50, 16, 1.6);
-  rim.position.set(0, 2.2, 3.2);
-  scene.add(rim);
+  scene.add(new T.HemisphereLight("#c7d2ff", "#1a1050", 0.9));
+  const key = new T.DirectionalLight("#ffffff", 1.6);
+  key.position.set(1, 8, 9);
+  scene.add(key);
+  const violet = new T.PointLight("#8b5cf6", 40, 14, 1.5);
+  const blue = new T.PointLight("#3b82f6", 40, 14, 1.5);
+  scene.add(violet, blue);
 
-  const chrome = new T.MeshStandardMaterial({ color: "#dfe6f0", metalness: 1, roughness: 0.16 });
-  const steel = new T.MeshStandardMaterial({ color: "#7f8db3", metalness: 0.9, roughness: 0.38 });
   const neon = (c: string, k = 2.6) => new T.MeshBasicMaterial({ color: new T.Color(c).multiplyScalar(k * 0.42), toneMapped: false });
-
   const glowTex = canvasTex(64, 64, (g) => {
     const r = g.createRadialGradient(32, 32, 0, 32, 32, 32);
     r.addColorStop(0, "#fff");
@@ -94,113 +103,86 @@ export function createWorld(host: HTMLElement, groups: WorldGroup[], opts: { sti
   const halo = (c: string, o: number, w: number, h: number) =>
     new T.Mesh(
       new T.PlaneGeometry(w, h),
-      new T.MeshBasicMaterial({ map: glowTex, color: c, transparent: true, opacity: o, blending: T.AdditiveBlending, depthWrite: false, fog: false }),
+      new T.MeshBasicMaterial({ map: glowTex, color: c, transparent: true, opacity: o, blending: T.AdditiveBlending, depthWrite: false }),
     );
 
-  /* Pol: to‘q metall, neon to‘r chiziqlari */
-  const floorTex = canvasTex(512, 512, (g, w) => {
-    g.fillStyle = "#07103a";
-    g.fillRect(0, 0, w, w);
-    for (let i = 0; i < 1800; i++) {
-      g.fillStyle = `rgba(${Math.random() < 0.5 ? "150,180,255" : "0,0,20"},${Math.random() * 0.05})`;
-      g.fillRect(Math.random() * w, Math.random() * w, 2 + Math.random() * 24, 1.5);
-    }
-    g.strokeStyle = "rgba(120,170,255,.30)";
-    g.lineWidth = 2;
-    g.strokeRect(0, 0, w, w);
-  });
-  floorTex.wrapS = floorTex.wrapT = T.RepeatWrapping;
-  floorTex.repeat.set(14, 14);
-  const floor = new T.Mesh(new T.CircleGeometry(40, 64), new T.MeshStandardMaterial({ map: floorTex, metalness: 0.55, roughness: 0.32 }));
-  floor.rotation.x = -Math.PI / 2;
-  scene.add(floor);
-
-  /* Orqa fon: yarim doira bo‘ylab neon ustunlar va tepada ark */
-  const arch = new T.Group();
-  scene.add(arch);
-  const archBars: T.MeshBasicMaterial[] = [];
-  for (let i = -7; i <= 7; i++) {
-    const a = (i / 7) * 1.25;
-    const x = Math.sin(a) * 15, z = -Math.cos(a) * 15 - 2;
-    const m = neon("#22d3ee", 2.4);
-    archBars.push(m);
-    const bar = new T.Mesh(new T.BoxGeometry(0.14, 9, 0.14), m);
-    bar.position.set(x, 4.5, z);
-    arch.add(bar);
-    const h = halo("#22d3ee", 0.35, 2.6, 11);
-    h.position.set(x, 4.5, z + 0.1);
-    h.lookAt(0, 4.5, 8);
-    arch.add(h);
-  }
-  const bigRing = new T.Mesh(new T.TorusGeometry(5.2, 0.05, 10, 120), neon("#22d3ee", 3));
-  bigRing.position.set(0, 4.2, -6.5);
-  scene.add(bigRing);
-  const ringHalo = halo("#22d3ee", 0.25, 16, 16);
-  ringHalo.position.set(0, 4.2, -6.6);
-  scene.add(ringHalo);
+  /* Markaziy tag: to‘q yaltiroq disk, ostida binafsha-pushti neon halqa, ustida ko‘k halqa */
+  const stage = new T.Group();
+  scene.add(stage);
+  const podium = new T.Mesh(
+    new T.CylinderGeometry(2.25, 2.4, 0.42, 96),
+    new T.MeshPhysicalMaterial({ color: "#141a4a", metalness: 0.6, roughness: 0.25, clearcoat: 1, clearcoatRoughness: 0.15 }),
+  );
+  podium.position.y = 0.21;
+  stage.add(podium);
+  const podTop = new T.Mesh(
+    new T.CylinderGeometry(1.95, 1.95, 0.08, 96),
+    new T.MeshPhysicalMaterial({ color: "#2a2f7a", metalness: 0.3, roughness: 0.2, clearcoat: 1, emissive: "#3b3fd0", emissiveIntensity: 0.35 }),
+  );
+  podTop.position.y = 0.46;
+  stage.add(podTop);
+  const ringLow = new T.Mesh(new T.TorusGeometry(2.38, 0.05, 12, 140), neon("#d946ef", 3.2));
+  ringLow.rotation.x = Math.PI / 2;
+  ringLow.position.y = 0.04;
+  stage.add(ringLow);
+  const ringTop = new T.Mesh(new T.TorusGeometry(1.98, 0.03, 10, 140), neon("#60a5fa", 3));
+  ringTop.rotation.x = Math.PI / 2;
+  ringTop.position.y = 0.5;
+  stage.add(ringTop);
+  const floorGlow = halo("#a855f7", 0.55, 9, 9);
+  floorGlow.rotation.x = -Math.PI / 2;
+  floorGlow.position.y = 0.01;
+  stage.add(floorGlow);
+  const topGlow = halo("#3b82f6", 0.5, 4.2, 4.2);
+  topGlow.rotation.x = -Math.PI / 2;
+  topGlow.position.y = 0.52;
+  stage.add(topGlow);
+  const backGlow = halo("#6d5dfc", 0.45, 7.5, 7.5);
+  backGlow.position.set(0, 2.2, -1.2);
+  stage.add(backGlow);
 
   /* Chang zarralari */
   const pg = new T.BufferGeometry();
   const pa: number[] = [];
-  for (let i = 0; i < 500; i++) pa.push(((i * 7.31) % 30) - 15, ((i * 3.77) % 9) + 0.4, ((i * 5.13) % 16) - 10);
+  for (let i = 0; i < 260; i++) pa.push(((i * 7.31) % 18) - 9, ((i * 3.77) % 7) + 0.2, ((i * 5.13) % 10) - 7);
   pg.setAttribute("position", new T.Float32BufferAttribute(pa, 3));
-  const pts = new T.Points(pg, new T.PointsMaterial({ map: glowTex, color: "#9fc2ff", size: 0.09, transparent: true, opacity: 0.7, blending: T.AdditiveBlending, depthWrite: false }));
-  scene.add(pts);
+  const pts = new T.Points(pg, new T.PointsMaterial({ map: glowTex, color: "#a5b4fc", size: 0.07, transparent: true, opacity: 0.6, blending: T.AdditiveBlending, depthWrite: false }));
+  stage.add(pts);
 
-  /* Servis tokenlari: oldi — logotip, yon tomonlari — chrom */
-  const tokenGeo = new T.ExtrudeGeometry(roundedRect(0.42), { depth: 0.34, bevelEnabled: true, bevelSize: 0.07, bevelThickness: 0.09, bevelSegments: 3, curveSegments: 12 });
-  tokenGeo.translate(0, 0, -0.17);
-  const baseGeo = new T.CylinderGeometry(1.05, 1.2, 0.22, 48);
-  const postGeo = new T.CylinderGeometry(0.3, 0.3, 1, 24);
-  const topGeo = new T.CylinderGeometry(1.1, 1.1, 0.12, 48);
-  const ringGeo = new T.TorusGeometry(1.3, 0.04, 10, 64);
-  const disposables: { dispose(): void }[] = [tokenGeo, baseGeo, postGeo, topGeo, ringGeo, floorTex, glowTex];
+  /* Plitkalar: oldi — logotip, qirralari — oq yaltiroq (lak) */
+  const tokenGeo = new T.ExtrudeGeometry(roundedRect(0.5), { depth: 0.42, bevelEnabled: true, bevelSize: 0.13, bevelThickness: 0.16, bevelSegments: 5, curveSegments: 14 });
+  tokenGeo.translate(0, 0, -0.21);
+  const shell = new T.MeshPhysicalMaterial({ color: "#eef0ff", metalness: 0, roughness: 0.18, clearcoat: 1, clearcoatRoughness: 0.08, sheen: 0.4, sheenColor: new T.Color("#c4b5fd") });
+  const disposables: { dispose(): void }[] = [tokenGeo, glowTex, shell];
 
-  type Slot = { g: T.Group; post: T.Mesh; top: T.Mesh; token: T.Group; ring: T.Mesh; glow: T.Mesh };
+  type Slot = { token: T.Group; glow: T.Mesh };
   const zones = groups.map((grp) => {
     const z = new T.Group();
-    scene.add(z);
+    stage.add(z);
     const slots: Slot[] = grp.items.map((it) => {
-      const g = new T.Group();
-      const base = new T.Mesh(baseGeo, chrome);
-      base.position.y = 0.11;
-      g.add(base);
-      const post = new T.Mesh(postGeo, steel);
-      g.add(post);
-      const top = new T.Mesh(topGeo, chrome);
-      g.add(top);
-      const ring = new T.Mesh(ringGeo, neon(grp.color, 3));
-      ring.rotation.x = Math.PI / 2;
-      ring.position.y = 0.26;
-      g.add(ring);
       const tex = new T.CanvasTexture(it.logo);
       tex.colorSpace = T.SRGBColorSpace;
       tex.anisotropy = 8;
       tex.repeat.set(0.5, 0.5);
       tex.offset.set(0.5, 0.5);
-      disposables.push(tex);
-      // Logotip asl ranglarida ko‘rinsin: yoritish va tone mapping unga ta’sir qilmaydi
+      // Logotip asl ranglarida: yoritish va tone mapping unga ta’sir qilmaydi
       const face = new T.MeshBasicMaterial({ map: tex, toneMapped: false });
-      disposables.push(face);
-      const mesh = new T.Mesh(tokenGeo, [face, chrome]);
+      disposables.push(tex, face);
       const token = new T.Group();
-      token.add(mesh);
-      g.add(token);
-      const glow = halo(grp.color, 0, 4.4, 4.4);
-      glow.position.z = -0.6;
-      g.add(glow);
-      z.add(g);
-      return { g, post, top, token, ring, glow };
+      token.add(new T.Mesh(tokenGeo, [face, shell]));
+      const glow = halo("#7c6cff", 0, 3.6, 3.6);
+      glow.position.z = -0.7;
+      token.add(glow);
+      z.add(token);
+      return { token, glow };
     });
-    return { z, slots, color: new T.Color(grp.color) };
+    return { z, slots };
   });
 
-  // Ichki (silliq) holat
   const live = { cat: 0, sel: groups.map(() => 0), pop: 0, spin: 0 };
   let target: WorldState = { cat: 0, sel: groups.map(() => 0), pop: 0 };
   let lastPop = 0;
   let mx = 0, smx = 0;
-  const arcColor = new T.Color("#22d3ee");
 
   const onMove = (e: PointerEvent) => {
     if (e.pointerType === "mouse") mx = e.clientX / innerWidth - 0.5;
@@ -245,60 +227,48 @@ export function createWorld(host: HTMLElement, groups: WorldGroup[], opts: { sti
     smx += (mx - smx) * 0.06;
 
     const wide = W / H > 1.05;
+    // Katta ekranda vitrina o‘ngda (chapda matn), telefonda markazda
+    stage.position.x = wide ? 2.6 : 0;
+    stage.scale.setScalar(wide ? 0.95 : 0.62);
+
     zones.forEach((zone, ci) => {
       const w = ease(cl(1 - Math.abs(ci - live.cat)));
       zone.z.visible = w > 0.01;
       if (!zone.z.visible) return;
-      // Bo‘lim almashganda eskisi polga botadi, yangisi ko‘tariladi
-      zone.z.position.y = -5 * (1 - w);
-      zone.z.position.x = wide ? 2.2 : 0;
+      // Bo‘lim almashganda plitkalar tagdan ko‘tarilib chiqadi
+      zone.z.position.y = -2.6 * (1 - w);
+      zone.z.scale.setScalar(0.6 + 0.4 * w);
       const n = zone.slots.length;
-      const step = Math.min((Math.PI * 2) / Math.max(n, 1), 0.62);
       const sel = live.sel[ci];
+      const me = ci === Math.round(live.cat);
       zone.slots.forEach((s, i) => {
         let d = i - sel;
-        // Aylana: eng qisqa yo‘l bilan
-        if (n * step >= Math.PI * 2 - 0.01) d = ((((d + n / 2) % n) + n) % n) - n / 2;
-        const a = d * step;
-        s.g.visible = Math.abs(a) < 1.9;
-        s.g.position.set(Math.sin(a) * R, 0, -R + Math.cos(a) * R);
-        s.g.rotation.y = -a * 0.6;
+        if (n >= 5) d = ((((d + n / 2) % n) + n) % n) - n / 2;
+        const [x, y, z, sc0] = slot(d);
         const near = ease(cl(1 - Math.abs(d)));
-        const lift = 0.05 + near * 1.05;
-        s.post.position.y = 0.2 + lift / 2;
-        s.post.scale.y = lift;
-        s.top.position.y = 0.26 + lift;
-        const me = ci === Math.round(live.cat);
-        const sc = 0.72 + 0.48 * near + (me ? live.pop * 0.22 * near : 0);
-        s.token.scale.setScalar(sc);
-        s.token.position.y = 0.3 + lift + 1.1 * sc + Math.sin(t * 1.7 + i) * 0.06 * near;
-        s.token.rotation.y = d * -0.5 + Math.sin(t * 1.2) * 0.3 * near + (me ? live.spin * near : 0);
-        s.token.rotation.x = -0.08 + Math.sin(t * 1.1 + i) * 0.03;
-        s.ring.position.y = 0.26 + lift;
-        s.ring.scale.setScalar(1 + (me ? live.pop * 1.2 * near : 0));
-        (s.glow.material as T.MeshBasicMaterial).opacity = 0.5 * near * w;
-        s.glow.position.y = s.token.position.y;
+        s.token.visible = sc0 > 0.02;
+        const bob = Math.sin(t * 1.4 + i * 1.7) * (0.08 + 0.06 * (1 - near));
+        s.token.position.set(x, y + bob, z);
+        const sc = sc0 * (1 + (me ? live.pop * 0.18 * near : 0));
+        s.token.scale.setScalar(Math.max(sc, 0.0001));
+        const side = Math.sign(d);
+        s.token.rotation.y = -side * 0.5 * (1 - near) + Math.sin(t * 0.9) * 0.18 * near + (me ? live.spin * near : 0);
+        s.token.rotation.z = side * 0.12 * (1 - near) + Math.sin(t * 1.1 + i) * 0.02;
+        s.token.rotation.x = -0.06 + (1 - near) * 0.08;
+        (s.glow.material as T.MeshBasicMaterial).opacity = 0.55 * near * w;
       });
     });
 
-    // Rang: joriy bo‘lim rangiga silliq o‘tadi
-    const cur = zones[Math.round(cl(live.cat, 0, zones.length - 1))];
-    if (cur) arcColor.lerp(cur.color, 0.06);
-    rim.color.copy(arcColor);
-    archBars.forEach((m) => m.color.copy(arcColor).multiplyScalar(1.0));
-    (bigRing.material as T.MeshBasicMaterial).color.copy(arcColor).multiplyScalar(1.26);
-    (ringHalo.material as T.MeshBasicMaterial).color.copy(arcColor);
-    bigRing.rotation.z = t * 0.15;
-    bigRing.scale.setScalar(1 + live.pop * 0.08);
-    pts.position.y = Math.sin(t * 0.3) * 0.3;
+    ringLow.scale.setScalar(1 + live.pop * 0.06 + Math.sin(t * 2) * 0.004);
+    (floorGlow.material as T.MeshBasicMaterial).opacity = 0.5 + 0.08 * Math.sin(t * 2.2) + live.pop * 0.3;
+    pts.rotation.y = t * 0.03;
+    violet.position.set(stage.position.x - 3.5, 3, 3);
+    blue.position.set(stage.position.x + 3.5, 2.5, 3);
 
-    const cx = wide ? 2.2 : 0;
-    key.target.position.set(cx, 2.4, 0);
-    key.position.set(cx + 1.5, 9, 7);
-    rim.position.set(cx, 2.4, 3.2);
-    cam.position.set(cx + smx * 1.4 - (wide ? 2.6 : 0), wide ? 3.4 : 3.2, wide ? 10.2 : 12.4);
-    cam.lookAt(cx - (wide ? 2.6 : 0), wide ? 2.6 : 2.2, 0);
-    cam.fov = wide ? 42 : 46;
+    const cx = stage.position.x;
+    cam.position.set(cx * 0.35 + smx * 1.2, wide ? 3.3 : 3.6, wide ? 11 : 13.5);
+    cam.lookAt(cx * 0.35, wide ? 1.9 : 0.15, 0);
+    cam.fov = wide ? 40 : 44;
     cam.updateProjectionMatrix();
     renderer.render(scene, cam);
   };
@@ -315,7 +285,7 @@ export function createWorld(host: HTMLElement, groups: WorldGroup[], opts: { sti
       removeEventListener("pointermove", onMove);
       disposables.forEach((d) => d.dispose());
       scene.traverse((o) => {
-        if (o instanceof T.Mesh) {
+        if (o instanceof T.Mesh || o instanceof T.Points) {
           o.geometry.dispose();
           (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => m.dispose());
         }
@@ -337,44 +307,52 @@ const loadImage = (src: string) =>
     i.src = src;
   });
 
-/** Sahifadagi (yashirin) logo elementidan 512px rasm: fon gradienti + svg / rasm / harf */
-export async function logoCanvas(el: HTMLElement | null, fallback: { name: string; color: string }) {
+const isClear = (c: string | undefined) => !c || c === "transparent" || c === "rgba(0, 0, 0, 0)";
+const isWhite = (c: string) => /^rgba?\(255, 255, 255(, 1)?\)$/.test(c);
+
+/**
+ * Sahifadagi (yashirin) logo elementidan 512px rasm: oq yaltiroq plitka ustida rangli logotip.
+ * Rangli plitkali logolarda (masalan, ChatGPT — yashil) belgining o‘zi shu rangda chiziladi.
+ */
+export async function logoCanvas(el: HTMLElement | null, fallback: { name: string }) {
   const S = 512;
   const c = document.createElement("canvas");
   c.width = c.height = S;
   const g = c.getContext("2d")!;
+  const bgGrad = g.createLinearGradient(0, 0, S, S);
+  bgGrad.addColorStop(0, "#ffffff");
+  bgGrad.addColorStop(1, "#e7e9ff");
+  g.fillStyle = bgGrad;
+  g.fillRect(0, 0, S, S);
+
   const tile = (el?.querySelector("div") as HTMLElement | null) ?? el;
   const cs = tile ? getComputedStyle(tile) : null;
   const colors: string[] = cs?.backgroundImage.match(/rgba?\([^)]+\)|oklch\([^)]+\)|oklab\([^)]+\)/g) ?? [];
-  const bg = cs?.backgroundColor;
-  if (colors.length >= 2) {
-    const l = g.createLinearGradient(0, 0, S, S);
-    l.addColorStop(0, colors[0]!);
-    l.addColorStop(1, colors[colors.length - 1]!);
-    g.fillStyle = l;
-  } else if (bg && bg !== "rgba(0, 0, 0, 0)" && bg !== "transparent") {
-    g.fillStyle = bg;
-  } else {
-    g.fillStyle = "#ffffff";
-  }
-  g.fillRect(0, 0, S, S);
+  const bg = cs?.backgroundColor ?? "";
+  const tint = colors[0] ?? (!isClear(bg) && !isWhite(bg) ? bg : null);
 
   const img = el?.querySelector("img");
   const svg = el?.querySelector("svg");
-  const pad = img && /\/api\/media\/brands\//.test(img.getAttribute("src") ?? "") ? 0 : S * 0.16;
   if (img) {
     const im = await loadImage(img.src);
     if (im) {
-      g.drawImage(im, pad, pad, S - pad * 2, S - pad * 2);
+      const p = S * 0.17;
+      g.drawImage(im, p, p, S - p * 2, S - p * 2);
       return c;
     }
   } else if (svg) {
     const clone = svg.cloneNode(true) as SVGElement;
-    const col = getComputedStyle(svg).color;
+    const col = tint ?? getComputedStyle(svg).color;
+    const ink = isWhite(col) ? "#4f46e5" : col;
     clone.setAttribute("width", String(S));
     clone.setAttribute("height", String(S));
-    clone.setAttribute("style", `color:${col}`);
+    clone.setAttribute("style", `color:${ink}`);
     if (!clone.getAttribute("xmlns")) clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+    // Oq rangda chizilgan qismlar oq plitkada ko‘rinmay qoladi — ularni ham logo rangiga o‘tkazamiz
+    clone.querySelectorAll("[stroke='#fff'],[fill='#fff']").forEach((n) => {
+      if (n.getAttribute("stroke") === "#fff") n.setAttribute("stroke", ink);
+      if (n.getAttribute("fill") === "#fff") n.setAttribute("fill", ink);
+    });
     const url = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(new XMLSerializer().serializeToString(clone));
     const im = await loadImage(url);
     if (im) {
@@ -383,18 +361,14 @@ export async function logoCanvas(el: HTMLElement | null, fallback: { name: strin
       return c;
     }
   }
-  // Harf (logo yo‘q yoki yuklanmadi)
-  if (!colors.length && (!bg || bg === "rgba(0, 0, 0, 0)")) {
-    const l = g.createLinearGradient(0, 0, S, S);
-    l.addColorStop(0, fallback.color);
-    l.addColorStop(1, "#1d2a8a");
-    g.fillStyle = l;
-    g.fillRect(0, 0, S, S);
-  }
-  g.fillStyle = "#fff";
-  g.font = "800 260px Poppins, Arial, sans-serif";
+  // Harf: logo yo‘q yoki yuklanmadi
+  const tg = g.createLinearGradient(S * 0.25, S * 0.2, S * 0.75, S * 0.8);
+  tg.addColorStop(0, tint ?? "#4f7cff");
+  tg.addColorStop(1, "#7c3aed");
+  g.fillStyle = tg;
+  g.font = "800 280px Poppins, Arial, sans-serif";
   g.textAlign = "center";
   g.textBaseline = "middle";
-  g.fillText((fallback.name.trim()[0] ?? "?").toUpperCase(), S / 2, S / 2 + 12);
+  g.fillText((fallback.name.trim()[0] ?? "?").toUpperCase(), S / 2, S / 2 + 14);
   return c;
 }

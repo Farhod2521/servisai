@@ -5,17 +5,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useProducts } from "../../lib/products";
 import { brandLogo, catalogCategories, formatPrice, isSoldOut, toCatalogProduct } from "../../mahsulotlar/catalog-data";
 import type { Product, ProductCategory } from "../../lib/api";
-import { ArrowRight, Bolt, Headset, Shield } from "../icons";
-
-// Bo‘limlar rangi (3D yoritish, neon chiziqlar, panel)
-export const CAT_COLORS: Record<string, string> = {
-  chat: "#34d399",
-  design: "#22d3ee",
-  code: "#a78bfa",
-  office: "#ffb648",
-  social: "#38a8ff",
-  other: "#ff7ab6",
-};
+import { ArrowRight, Bolt, ChevronLeft, ChevronRight, Grid, Headset, Layers, Play, Shield, Sparkles, Users } from "../icons";
 
 export type ShowItem = {
   key: string;
@@ -26,14 +16,14 @@ export type ShowItem = {
   href: string;
   soldOut: boolean;
 };
-export type ShowGroup = { id: ProductCategory; label: string; icon: ReactNode; color: string; items: ShowItem[] };
+export type ShowGroup = { id: ProductCategory; label: string; icon: ReactNode; items: ShowItem[] };
 
 /** Mahsulotlar → bo‘limlar → brendlar (eng arzon narx, tariflar soni). Tartib — admin bergan tartib */
 export function groupProducts(products: Product[], perGroup = Infinity): ShowGroup[] {
   const groups: ShowGroup[] = [];
   for (const c of catalogCategories) {
     if (c.id === "all") continue;
-    const map = new Map<string, ShowItem & { minId: string }>();
+    const map = new Map<string, ShowItem>();
     for (const raw of products) {
       if (raw.category !== c.id) continue;
       const p = toCatalogProduct(raw);
@@ -49,7 +39,6 @@ export function groupProducts(products: Product[], perGroup = Infinity): ShowGro
           count: 1,
           href: p.brand ? `/mahsulotlar?brend=${encodeURIComponent(p.brand)}` : `/mahsulotlar/${p.id}`,
           soldOut: !ok,
-          minId: p.id,
         });
       } else {
         cur.count += 1;
@@ -58,7 +47,7 @@ export function groupProducts(products: Product[], perGroup = Infinity): ShowGro
       }
     }
     const items = [...map.values()].slice(0, perGroup);
-    if (items.length) groups.push({ id: c.id as ProductCategory, label: c.label, icon: c.icon, color: CAT_COLORS[c.id] ?? "#22d3ee", items });
+    if (items.length) groups.push({ id: c.id as ProductCategory, label: c.label, icon: c.icon, items });
   }
   return groups;
 }
@@ -77,12 +66,32 @@ export default function Showroom() {
   const [failed, setFailed] = useState(false);
   const [ready, setReady] = useState(false);
   const stage = useRef<HTMLDivElement>(null);
+  const waves = useRef<HTMLCanvasElement>(null);
   const logos = useRef<HTMLDivElement>(null);
   const world = useRef<World | null>(null);
 
   const sels = groups.map((_, i) => sel[i] ?? 0);
   const g = groups[cat];
   const item = g?.items[sels[cat]];
+
+  // Orqa fondagi harakatlanuvchi to‘lqinlar
+  useEffect(() => {
+    const c = waves.current;
+    if (!c) return;
+    let stop: (() => void) | undefined;
+    let alive = true;
+    import("./waves").then((m) => {
+      if (!alive) return;
+      stop = m.startWaves(c, {
+        still: matchMedia("(prefers-reduced-motion: reduce)").matches,
+        domeX: () => (c.clientWidth / c.clientHeight > 1.05 ? 0.66 : 0.5),
+      });
+    });
+    return () => {
+      alive = false;
+      stop?.();
+    };
+  }, []);
 
   // 3D sahna: mahsulotlar yuklangach bir marta quriladi (three.js alohida yuklanadi)
   useEffect(() => {
@@ -99,11 +108,10 @@ export default function Showroom() {
         const byKey = new Map([...hosts].map((h) => [h.dataset.logo!, h]));
         const data = await Promise.all(
           groups.map(async (gr) => ({
-            color: gr.color,
             items: await Promise.all(
               gr.items.map(async (it) => ({
                 key: it.key,
-                logo: await mod.logoCanvas(byKey.get(`${gr.id}:${it.key}`) ?? null, { name: it.name, color: gr.color }),
+                logo: await mod.logoCanvas(byKey.get(`${gr.id}:${it.key}`) ?? null, { name: it.name }),
               })),
             ),
           })),
@@ -128,6 +136,13 @@ export default function Showroom() {
     world.current?.update({ cat, sel: sels, pop });
   });
 
+  const pick = (ci: number, s: number) =>
+    setSel((a) => {
+      const b = groups.map((_, i) => a[i] ?? 0);
+      b[ci] = s;
+      return b;
+    });
+
   const go = (d: number) => {
     if (!g) return;
     const n = g.items.length;
@@ -135,29 +150,14 @@ export default function Showroom() {
     if (s >= n || s < 0) {
       const nc = (cat + (s >= n ? 1 : -1) + groups.length) % groups.length;
       setCat(nc);
-      setSel((a) => {
-        const b = groups.map((_, i) => a[i] ?? 0);
-        b[nc] = s >= n ? 0 : groups[nc].items.length - 1;
-        return b;
-      });
-    } else {
-      setSel((a) => {
-        const b = groups.map((_, i) => a[i] ?? 0);
-        b[cat] = s;
-        return b;
-      });
-    }
+      pick(nc, s >= n ? 0 : groups[nc].items.length - 1);
+    } else pick(cat, s);
   };
 
-  // Barmoq bilan surish va klaviatura
   const swipe = useRef<{ x: number; y: number } | null>(null);
 
   return (
-    <section
-      className="keep-light relative isolate overflow-hidden bg-[#02061c] text-[#fff] [--neon:var(--c)]"
-      style={{ ["--c" as string]: g?.color ?? "#22d3ee" }}
-      aria-label="Servislar vitrinasi"
-    >
+    <section className="keep-light relative isolate overflow-hidden bg-[#050a24] text-[#fff]" aria-label="Servislar vitrinasi">
       <div
         ref={stage}
         tabIndex={0}
@@ -175,43 +175,76 @@ export default function Showroom() {
           const dx = e.clientX - s.x;
           if (Math.abs(dx) > 36 && Math.abs(dx) > Math.abs(e.clientY - s.y)) go(dx < 0 ? 1 : -1);
         }}
-        className="relative h-[calc(100svh-4rem)] max-h-[960px] min-h-[600px] touch-pan-y select-none outline-none"
+        className="relative h-[calc(100svh-4rem)] max-h-[900px] min-h-[640px] touch-pan-y select-none outline-none"
       >
-        {/* WebGL bo‘lmasa yoki yuklanayotganda: tanlangan servis logotipi katta ko‘rinishda */}
+        {/* Fon: chuqur ko‘k-binafsha, harakatlanuvchi lentalar */}
+        <div aria-hidden className="absolute inset-0 bg-[radial-gradient(ellipse_at_70%_45%,#1b1f6b_0%,#0a0f3a_40%,#050a24_75%)]" />
+        <canvas ref={waves} aria-hidden className="absolute inset-0 size-full" />
+
+        {/* WebGL bo‘lmasa yoki yuklanayotganda: tanlangan servis katta oq plitkada */}
         {(failed || !ready) && item && (
-          <div aria-hidden className="pointer-events-none absolute inset-0 grid place-items-center md:pl-[30%]">
-            <div className="absolute size-[520px] rounded-full opacity-30 blur-3xl" style={{ background: "var(--c)" }} />
-            <div className="relative size-40 animate-[float-y_4s_ease-in-out_infinite] drop-shadow-[0_0_40px_var(--c)] sm:size-52">{item.logo}</div>
+          <div aria-hidden className="pointer-events-none absolute inset-0 grid place-items-center md:pl-[34%]">
+            <div className="absolute size-[460px] rounded-full bg-[#6d5dfc] opacity-25 blur-3xl md:left-[52%]" />
+            <div className="relative grid size-44 animate-[float-y_4s_ease-in-out_infinite] place-items-center rounded-[2.4rem] bg-gradient-to-br from-[#ffffff] to-[#e4e6ff] p-7 shadow-[0_0_60px_rgba(109,93,252,.55)] sm:size-56">
+              <div className="size-full overflow-hidden rounded-2xl">{item.logo}</div>
+            </div>
           </div>
         )}
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-[#02061c] via-[#02061c]/70 to-transparent" />
-        <div className="pointer-events-none absolute inset-x-0 top-0 h-40 bg-gradient-to-b from-[#02061c]/90 to-transparent" />
-        <div className="pointer-events-none absolute inset-y-0 left-0 hidden w-[55%] bg-gradient-to-r from-[#02061c]/85 via-[#02061c]/40 to-transparent md:block" />
+        <div className="pointer-events-none absolute inset-y-0 left-0 z-[1] hidden w-1/2 bg-gradient-to-r from-[#050a24]/80 to-transparent md:block" />
 
-        <div className="relative z-10 mx-auto flex h-full max-w-7xl flex-col px-4 pb-32 pt-6 sm:px-6 md:pt-10">
+        <div className="relative z-10 mx-auto flex h-full max-w-7xl flex-col px-4 pb-28 pt-6 sm:px-6 md:pt-10">
           {/* Sarlavha */}
-          <div className="pointer-events-none">
-            <span className="inline-flex items-center gap-2 rounded-full bg-[#ffffff14] px-3 py-1 text-xs font-semibold text-[#b9c8f5] ring-1 ring-[#ffffff26] backdrop-blur">
-              <span className="size-1.5 animate-pulse rounded-full bg-[var(--c)]" /> servisai.uz · raqamli servislar ombori
+          <div className="max-w-xl">
+            <span className="inline-flex items-center gap-2 rounded-full bg-[#0b1238cc] px-4 py-1.5 text-xs font-semibold text-[#e2e8ff] ring-1 ring-[#ffffff26] backdrop-blur sm:text-sm">
+              <span className="size-2 rounded-full bg-[#22c55e] shadow-[0_0_10px_#22c55e]" /> servisai.uz — raqamli servislar ombori
             </span>
-            <h1 className="mt-4 text-[clamp(2.4rem,7vw,4.6rem)] font-black italic leading-[0.92] tracking-tight">
+            <h1 className="mt-5 text-[clamp(2.4rem,6.4vw,4.4rem)] font-black italic leading-[0.98] tracking-tight">
               AI servislar
               <br />
-              <span className="bg-gradient-to-r from-[#ffffff] to-[#9fb7ff] bg-clip-text text-transparent">bir omborda</span>
+              <span className="relative inline-block bg-gradient-to-r from-[#60a5fa] via-[#818cf8] to-[#c084fc] bg-clip-text pr-2 text-transparent">
+                bir platformada
+                <svg aria-hidden viewBox="0 0 300 16" preserveAspectRatio="none" className="absolute -bottom-2 right-0 h-3 w-3/5">
+                  <defs>
+                    <linearGradient id="swoosh" x1="0" x2="1">
+                      <stop offset="0" stopColor="#818cf8" stopOpacity="0" />
+                      <stop offset=".5" stopColor="#818cf8" />
+                      <stop offset="1" stopColor="#c084fc" />
+                    </linearGradient>
+                  </defs>
+                  <path d="M2 12 Q150 2 298 9" fill="none" stroke="url(#swoosh)" strokeWidth="4" strokeLinecap="round" />
+                </svg>
+              </span>
             </h1>
-            <p className="neon-text mt-3 text-lg font-extrabold text-[var(--c)] transition-colors">{g?.label ?? "Yuklanmoqda…"}</p>
+            <p className="mt-6 max-w-md text-base text-[#c7d0f0] sm:text-lg">
+              Eng so‘nggi sun’iy intellekt modellarini qulay narxlarda va bir joyda foydalaning.
+            </p>
+            <ul className="mt-5 hidden flex-wrap gap-x-7 gap-y-3 text-sm font-medium text-[#dbe3ff] sm:flex">
+              {[
+                [<Bolt key="b" className="size-4" />, "Tez va barqaror"],
+                [<Shield key="s" className="size-4" />, "Xavfsiz to‘lov"],
+                [<Layers key="l" className="size-4" />, "Keng tanlov"],
+              ].map(([icon, label]) => (
+                <li key={label as string} className="flex items-center gap-2.5">
+                  <span className="grid size-8 place-items-center rounded-full bg-[#ffffff0f] text-[#a5b4fc] ring-1 ring-[#ffffff26]">{icon}</span>
+                  {label}
+                </li>
+              ))}
+            </ul>
           </div>
 
-          {/* Statistika (katta ekranda o‘ng tepada) */}
-          <div className="pointer-events-none absolute right-6 top-10 hidden flex-col items-end gap-2 lg:flex">
+          {/* Statistika */}
+          <div className="absolute right-6 top-10 hidden w-48 flex-col gap-3 lg:flex">
             {[
-              [total ? `${total}+` : "—", "tarif va obuna"],
-              [brandsTotal ? String(brandsTotal) : "—", "brend"],
-              ["24/7", "yordam"],
-            ].map(([v, l]) => (
-              <div key={l} className="rounded-2xl bg-[#ffffff0f] px-4 py-2 text-right ring-1 ring-[#ffffff1f] backdrop-blur">
-                <b className="block text-xl font-black italic">{v}</b>
-                <span className="text-xs text-[#b9c8f5]">{l}</span>
+              [<Users key="u" className="size-5" />, total ? `${total}+` : "—", "tarif va obuna"],
+              [<Grid key="g" className="size-5" />, brandsTotal ? String(brandsTotal) : "—", "brend"],
+              [<Headset key="h" className="size-5" />, "24/7", "yordam"],
+            ].map(([icon, v, l]) => (
+              <div key={l as string} className="flex items-center gap-3.5 rounded-2xl bg-[#0b1238b3] px-4 py-3 ring-1 ring-[#8ea2ff33] backdrop-blur">
+                <span className="grid size-10 place-items-center rounded-xl bg-[#ffffff0d] text-[#c7d2fe] ring-1 ring-[#ffffff1f]">{icon}</span>
+                <span>
+                  <b className="block text-xl font-extrabold leading-tight">{v}</b>
+                  <span className="text-xs text-[#b6c1e8]">{l}</span>
+                </span>
               </div>
             ))}
           </div>
@@ -222,52 +255,54 @@ export default function Showroom() {
               <div className="h-40 w-72 animate-pulse rounded-3xl bg-[#ffffff0d]" />
             ) : (
               <>
-                <div className="flex items-center gap-2 text-sm font-semibold text-[#b9c8f5]">
-                  <span className="size-6 overflow-hidden rounded-md">{item.logo}</span>
-                  {item.count} ta tarif · {g.label}
+                <p className="flex items-center gap-2 text-sm font-semibold text-[#e2e8ff]">
+                  <Sparkles className="size-4 text-[#a78bfa]" /> {g.label}
+                </p>
+                <div className="mt-1.5 flex flex-wrap items-center gap-3">
+                  <h2 className="truncate text-[clamp(2.1rem,5.5vw,3.3rem)] font-black italic leading-tight tracking-tight">{item.name}</h2>
+                  {sels[cat] === 0 && (
+                    <span className="rounded-full bg-[#2a1d5c] px-3 py-1 text-xs font-semibold text-[#e9e3ff] ring-1 ring-[#a78bfa55]">🔥 Eng ommabop</span>
+                  )}
                 </div>
-                <h2 className="mt-2 truncate text-[clamp(2rem,6vw,3.4rem)] font-black italic leading-none tracking-tight">{item.name}</h2>
-                <div className="mt-4 flex flex-wrap items-center gap-3">
-                  <p className="mr-2 whitespace-nowrap text-[clamp(1.4rem,4vw,2.2rem)] font-black italic text-[#ffd21f] drop-shadow-[0_0_18px_rgba(255,210,31,.35)]">
-                    {item.price !== null ? `${formatPrice(item.price)} so‘mdan` : "Hozircha tugagan"}
-                  </p>
-                  <Link
-                    href={item.href}
-                    onClick={() => setPop((p) => p + 1)}
-                    className="metal min-h-12 px-6 text-base [clip-path:polygon(6%_0,100%_0,94%_100%,0_100%)]"
-                  >
+                <p className="text-[clamp(1.5rem,3.6vw,2.1rem)] font-black italic text-[#ffcf3f] drop-shadow-[0_0_16px_rgba(255,200,60,.3)]">
+                  {item.price !== null ? `${formatPrice(item.price)} so‘mdan` : "Hozircha tugagan"}
+                </p>
+                <div className="mt-4 flex gap-2.5 sm:mt-5 sm:gap-3">
+                  <Link href={item.href} onClick={() => setPop((p) => p + 1)} className="btn-glow min-h-12 shrink-0 rounded-full px-6 text-sm sm:px-8 sm:text-base">
                     Tanlash <ArrowRight className="size-4" />
                   </Link>
+                  <a
+                    href="#qanday"
+                    className="inline-flex min-h-12 items-center gap-2 whitespace-nowrap rounded-full px-4 text-sm font-semibold sm:px-6 text-[#e2e8ff] ring-1 ring-[#ffffff40] transition hover:bg-[#ffffff12]"
+                  >
+                    <Play className="size-4" /> Qanday ishlaydi?
+                  </a>
                 </div>
               </>
             )}
           </div>
         </div>
 
-        {/* Strelkalar */}
-        {groups.length > 0 && (
+        {/* Strelkalar va sahifa nuqtalari */}
+        {g && (
           <>
-            <Arrow dir={-1} onClick={() => go(-1)} className="left-2 md:left-[calc(50%-40px)]" />
-            <Arrow dir={1} onClick={() => go(1)} className="right-2 md:right-6" />
+            <RoundArrow dir={-1} onClick={() => go(-1)} className="left-3 md:left-[calc(50%-28px)]" />
+            <RoundArrow dir={1} onClick={() => go(1)} className="right-3 lg:right-6" />
+            <div className="absolute bottom-28 left-[66%] z-20 hidden -translate-x-1/2 gap-2.5 md:flex">
+              {g.items.slice(0, 8).map((it, i) => (
+                <button
+                  key={it.key}
+                  aria-label={it.name}
+                  onClick={() => pick(cat, i)}
+                  className={`size-2.5 rounded-full transition ${i === sels[cat] ? "bg-[#fff] shadow-[0_0_8px_#fff]" : "bg-[#ffffff4d] hover:bg-[#ffffff99]"}`}
+                />
+              ))}
+            </div>
           </>
         )}
 
         {/* Bo‘limlar paneli */}
-        {groups.length > 0 && <Dock groups={groups} cat={cat} onPick={setCat} />}
-      </div>
-
-      {/* Ishonch belgilari */}
-      <div className="relative z-10 border-t border-[#82a5ff26] bg-[#02061c]">
-        <ul className="mx-auto flex max-w-7xl flex-wrap items-center justify-center gap-x-8 gap-y-2 px-4 py-4 text-sm font-semibold text-[#b9c8f5] sm:justify-between sm:px-6">
-          <li className="flex items-center gap-2"><Bolt className="size-4 text-[#ffd21f]" /> To‘lovdan so‘ng tez faollashtirish</li>
-          <li className="flex items-center gap-2"><Shield className="size-4 text-[#34d399]" /> 100% ishonchli, kafolat bilan</li>
-          <li className="flex items-center gap-2"><Headset className="size-4 text-[#22d3ee]" /> 24/7 qo‘llab-quvvatlash</li>
-          <li>
-            <Link href="/mahsulotlar" className="flex items-center gap-1.5 text-[#fff] hover:text-[#ffd21f]">
-              Barcha mahsulotlar <ArrowRight className="size-4" />
-            </Link>
-          </li>
-        </ul>
+        {groups.length > 0 && <CategoryBar groups={groups} cat={cat} onPick={setCat} />}
       </div>
 
       {/* 3D uchun logotiplar manbai (ko‘rinmaydi) */}
@@ -284,78 +319,49 @@ export default function Showroom() {
   );
 }
 
-function Arrow({ dir, onClick, className }: { dir: 1 | -1; onClick: () => void; className: string }) {
+function RoundArrow({ dir, onClick, className }: { dir: 1 | -1; onClick: () => void; className: string }) {
   return (
     <button
       onClick={onClick}
       aria-label={dir < 0 ? "Oldingi servis" : "Keyingi servis"}
-      className={`absolute top-[46%] z-20 grid h-16 w-14 place-items-center drop-shadow-[0_0_10px_var(--c)] transition active:scale-90 ${className}`}
+      className={`absolute top-1/2 z-20 grid size-11 -translate-y-1/2 place-items-center rounded-full bg-[#0b1238b3] text-[#fff] ring-1 ring-[#ffffff33] backdrop-blur transition hover:bg-[#1c2366] hover:ring-[#a5b4fc] active:scale-90 ${className}`}
     >
-      <svg viewBox="0 0 110 120" className="size-12">
-        <defs>
-          <linearGradient id={`mg${dir}`} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="#fff" />
-            <stop offset=".45" stopColor="#9aa2ab" />
-            <stop offset=".55" stopColor="#5d646d" />
-            <stop offset="1" stopColor="#e6e9ec" />
-          </linearGradient>
-        </defs>
-        <path
-          d={dir < 0 ? "M78 12 24 60l54 48" : "M32 12 86 60l-54 48"}
-          fill="none"
-          stroke={`url(#mg${dir})`}
-          strokeWidth="17"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      </svg>
+      {dir < 0 ? <ChevronLeft className="size-5" /> : <ChevronRight className="size-5" />}
     </button>
   );
 }
 
-/** Pastdagi bo‘limlar paneli: tanlangan bo‘lim ustida chuqurcha va metall shar */
-function Dock({ groups, cat, onPick }: { groups: ShowGroup[]; cat: number; onPick: (i: number) => void }) {
-  const n = groups.length;
+/** Pastdagi bo‘limlar paneli: shisha fon, yozuvli tugmalar, tanlangani nurli ramkada */
+function CategoryBar({ groups, cat, onPick }: { groups: ShowGroup[]; cat: number; onPick: (i: number) => void }) {
   return (
-    <div className="absolute bottom-4 left-1/2 z-20 h-[86px] w-[min(94vw,520px)] -translate-x-1/2" role="group" aria-label="Bo‘limlar">
-      <svg aria-hidden viewBox="0 0 520 86" preserveAspectRatio="none" className="absolute inset-0 size-full overflow-visible">
-        <defs>
-          <linearGradient id="dockg" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="#6a7690" />
-            <stop offset=".12" stopColor="#26345f" />
-            <stop offset=".55" stopColor="#0c1740" />
-            <stop offset="1" stopColor="#22305c" />
-          </linearGradient>
-        </defs>
-        <rect x="0" y="22" width="520" height="58" rx="26" fill="url(#dockg)" stroke="rgba(225,235,255,.45)" strokeWidth="1.5" />
-      </svg>
-      {groups.map((gr, i) => (
-        <button
-          key={gr.id}
-          onClick={() => onPick(i)}
-          aria-label={gr.label}
-          aria-current={i === cat}
-          title={gr.label}
-          className="absolute top-[26px] grid h-[54px] place-items-center text-[#c8d4ff] transition hover:text-[#fff]"
-          style={{ left: `${(i / n) * 100}%`, width: `${100 / n}%`, opacity: i === cat ? 0 : 1 }}
-        >
-          <span className="[&_svg]:size-6">{gr.icon}</span>
-        </button>
-      ))}
-      {/* Metall shar tanlangan bo‘lim ustida */}
+    <div className="absolute inset-x-0 bottom-5 z-20 px-3">
       <div
-        className="pointer-events-none absolute -top-1.5 grid size-[58px] -translate-x-1/2 place-items-center rounded-full transition-[left] duration-500 ease-out"
-        style={{
-          left: `${((cat + 0.5) / n) * 100}%`,
-          background: "radial-gradient(circle at 32% 28%,#fff,#c4cad1 35%,#6b737c 70%,#d9dde2)",
-          boxShadow: "0 0 26px var(--c), 0 8px 18px #0009",
-        }}
+        role="group"
+        aria-label="Bo‘limlar"
+        className="mx-auto flex max-w-5xl gap-1 overflow-x-auto rounded-2xl bg-[#0b1238cc] p-1.5 ring-1 ring-[#8ea2ff40] backdrop-blur-md [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
-        <span className="grid size-[42px] place-items-center rounded-full bg-[#071038] text-[var(--c)] [&_svg]:size-6">{groups[cat]?.icon}</span>
+        {groups.map((gr, i) => {
+          const active = i === cat;
+          return (
+            <button
+              key={gr.id}
+              onClick={() => onPick(i)}
+              aria-current={active}
+              className={`relative flex shrink-0 flex-1 items-center justify-center gap-2.5 whitespace-nowrap rounded-xl px-4 py-3 text-sm font-semibold transition [&_svg]:size-5 ${
+                active
+                  ? "bg-gradient-to-b from-[#1e3a8a] to-[#172064] text-[#fff] shadow-[0_0_24px_rgba(59,130,246,.55),inset_0_0_0_1.5px_#60a5fa]"
+                  : "text-[#cdd6f6] hover:bg-[#ffffff0d] hover:text-[#fff]"
+              }`}
+            >
+              {gr.icon}
+              {gr.label}
+              {i < groups.length - 1 && !active && i + 1 !== cat && (
+                <span aria-hidden className="absolute -right-0.5 top-1/2 hidden h-6 w-px -translate-y-1/2 bg-[#ffffff1f] md:block" />
+              )}
+            </button>
+          );
+        })}
       </div>
-      <p className="pointer-events-none absolute -top-8 left-0 right-0 hidden text-center sm:block text-xs font-bold uppercase tracking-[0.2em] text-[#b9c8f5]">
-        {groups[cat]?.label}
-      </p>
     </div>
   );
 }

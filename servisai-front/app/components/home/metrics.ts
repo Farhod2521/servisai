@@ -16,3 +16,12 @@ export function heroMetrics(W: number, H: number): HeroMetrics {
   if (wide) return { wide, cx: W / 2 + Math.min(W * 0.16, 300), sy: H * 0.61, u: Math.min(H / 8.7, W / 18.6) };
   return { wide, cx: W / 2, sy: H * 0.57, u: Math.min(W / 7.4, H / 13.5) };
 }
+
+export const isLight = () => !document.documentElement.classList.contains("dark");
+
+/** Mavzu tugmasi bosilganda (html.dark o‘zgarganda) chaqiriladi */
+export function onTheme(cb: () => void) {
+  const mo = new MutationObserver(cb);
+  mo.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+  return () => mo.disconnect();
+}

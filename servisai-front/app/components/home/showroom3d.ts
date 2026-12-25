@@ -1,5 +1,5 @@
 import * as T from "three";
-import { heroMetrics } from "./metrics";
+import { heroMetrics, isLight, onTheme } from "./metrics";
 
 // Bosh sahifadagi 3D vitrina: servislar podium atrofida to‘liq aylana bo‘ylab yuradi.
 // Tanlangani oldinda, podium ustida; qolganlari yonlardan orqaga o‘tib, markaziy plitka ortida yashirinadi.
@@ -85,7 +85,7 @@ void main() {
 
 // Oq sir ustida neon: chapdan ko‘k, o‘ngdan binafsha, pastdan feruza yorug‘lik
 const FRAG = /* glsl */ `
-uniform sampler2D map; uniform float dim; uniform float pop;
+uniform sampler2D map; uniform float dim; uniform float pop; uniform vec3 fog;
 varying vec3 vN; varying vec3 vP; varying vec3 vL; varying float vBack;
 void main() {
   vec2 uv = vL.xy * 0.5 + 0.5;
@@ -116,7 +116,7 @@ void main() {
   float fr = pow(1.0 - max(dot(N, V), 0.0), 3.5);
   col += rim * fr * 0.55;
 
-  col = mix(col, vec3(0.05, 0.07, 0.24), dim) + pop * 0.12;
+  col = mix(col, fog, dim) + pop * 0.12;
   gl_FragColor = vec4(col, 1.0);
 }`;
 
@@ -153,12 +153,16 @@ export function createWorld(host: HTMLElement, groups: WorldGroup[], opts: { sti
     g.fillStyle = r;
     g.fillRect(0, 0, 128, 128);
   });
+  // Orqadagi plitkalar fon rangiga singadi; nurlar yorug‘ fonda qo‘shilmaydi, rang bo‘lib yotadi
+  const fog = { value: new T.Color() };
+  const glows: T.Material[] = [];
   const plane = new T.PlaneGeometry(1, 1);
   const halo = (parent: T.Object3D, c: string, o: number, x: number, y: number, z: number, w: number, h: number, order = -3) => {
     const m = new T.Mesh(
       plane,
       new T.MeshBasicMaterial({ map: glowTex, color: css(c), transparent: true, opacity: o, blending: T.AdditiveBlending, depthWrite: false }),
     );
+    glows.push(m.material);
     m.position.set(x, y, z);
     m.scale.set(w, h, 1);
     m.renderOrder = order;
@@ -236,6 +240,7 @@ export function createWorld(host: HTMLElement, groups: WorldGroup[], opts: { sti
     new T.PointsMaterial({ map: glowTex, color: css("#8ea6ff"), size: 0.06, transparent: true, opacity: 0.55, blending: T.AdditiveBlending, depthWrite: false }),
   );
   scene.add(pts);
+  glows.push(pts.material);
 
   /* Plitkalar */
   const geo = tileGeometry();
@@ -257,7 +262,7 @@ export function createWorld(host: HTMLElement, groups: WorldGroup[], opts: { sti
       const mat = new T.ShaderMaterial({
         vertexShader: VERT,
         fragmentShader: FRAG,
-        uniforms: { map: { value: texs[i % n] }, dim: { value: 0 }, pop: { value: 0 } },
+        uniforms: { map: { value: texs[i % n] }, fog, dim: { value: 0 }, pop: { value: 0 } },
       });
       const token = new T.Group();
       token.add(new T.Mesh(geo, mat));
@@ -267,6 +272,18 @@ export function createWorld(host: HTMLElement, groups: WorldGroup[], opts: { sti
     });
     return { z, tiles };
   });
+
+  const paint = () => {
+    const light = isLight();
+    if (light) fog.value.setRGB(0.88, 0.9, 1);
+    else fog.value.setRGB(0.05, 0.07, 0.24);
+    glows.forEach((m) => {
+      m.blending = light ? T.NormalBlending : T.AdditiveBlending;
+      m.needsUpdate = true;
+    });
+  };
+  paint();
+  const offTheme = onTheme(paint);
 
   const live = { cat: 0, sel: groups.map(() => 0), pop: 0, spin: 0 };
   let target: WorldState = { cat: 0, sel: groups.map(() => 0), pop: 0 };
@@ -386,6 +403,7 @@ export function createWorld(host: HTMLElement, groups: WorldGroup[], opts: { sti
       img.onload = null;
       ro.disconnect();
       io.disconnect();
+      offTheme();
       removeEventListener("pointermove", onMove);
       [glowTex, podTex, refTex, ...textures].forEach((x) => x.dispose());
       scene.traverse((o) => {

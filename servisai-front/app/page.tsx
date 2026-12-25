@@ -7,10 +7,10 @@ import Faq from "./components/Faq";
 import Footer from "./components/Footer";
 import AnnouncementPopup from "./components/AnnouncementPopup";
 
-// Bosh sahifa doim to‘q neon uslubda (.home-dark): 3D vitrina, narxlar ombori, Fragment, buyurtma
+// Bosh sahifa neon uslubda (.home), ranglari yorug‘/qorong‘i mavzuga mos: 3D vitrina, narxlar ombori, Fragment, buyurtma
 export default function Home() {
   return (
-    <div className="home-dark flex min-h-screen flex-col">
+    <div className="home flex min-h-screen flex-col">
       <Header />
       <main className="flex-1">
         <Showroom />

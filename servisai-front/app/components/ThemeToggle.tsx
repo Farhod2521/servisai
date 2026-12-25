@@ -4,8 +4,8 @@ import { Moon, Sun } from "./icons";
 
 export const THEME_KEY = "servisai_theme";
 
-/** Sahifa chizilishidan oldin ishlaydi (layout <head>): saqlangan mavzuni qo‘llaydi, oq-qora “miltillash” bo‘lmaydi */
-export const themeInitScript = `try{if(localStorage.getItem("${THEME_KEY}")==="dark")document.documentElement.classList.add("dark")}catch(e){}`;
+/** Sahifa chizilishidan oldin ishlaydi (layout <head>): saqlangan mavzuni qo‘llaydi (tanlanmagan bo‘lsa — qorong‘i), oq-qora “miltillash” bo‘lmaydi */
+export const themeInitScript = `try{if(localStorage.getItem("${THEME_KEY}")!=="light")document.documentElement.classList.add("dark")}catch(e){}`;
 
 /** Oq / qora rejim tugmasi. Holat <html class="dark"> da, ikonka CSS orqali almashadi */
 export default function ThemeToggle({ className = "", withLabel = false }: { className?: string; withLabel?: boolean }) {

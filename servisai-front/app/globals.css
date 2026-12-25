@@ -16,6 +16,16 @@
   --color-brand-dark: var(--brand-dark);
   --color-brand-soft: var(--brand-soft);
   --color-muted: var(--muted);
+  /* Bosh sahifa ranglari (.home) — har ikki mavzu uchun pastda berilgan */
+  --color-h-bg: var(--h-bg);
+  --color-h-ink: var(--h-ink);
+  --color-h-ink2: var(--h-ink2);
+  --color-h-soft: var(--h-soft);
+  --color-h-accent: var(--h-accent);
+  --color-h-veil: var(--h-veil);
+  --color-h-line: var(--h-line);
+  --color-h-panel: var(--h-panel);
+  --color-h-gold: var(--h-gold);
   --font-sans: var(--font-poppins);
 }
 
@@ -45,8 +55,7 @@ body {
    <html class="dark"> bo‘lsa, ranglar o‘zgaruvchilari body ichida almashtiriladi:
    oq yuzalar to‘q ko‘k, slate shkalasi teskari, och rangli fonlar to‘q tusga o‘tadi.
    `.keep-light` (masalan, logo plitkalari) ichida asl och ranglar qoladi. */
-/* .home-dark — bosh sahifa: foydalanuvchi mavzusidan qat’i nazar doim to‘q neon */
-@custom-variant dark (&:where(.dark, .dark *, .home-dark, .home-dark *));
+@custom-variant dark (&:where(.dark, .dark *));
 
 :root {
   --light-white: var(--color-white);
@@ -164,15 +173,13 @@ body {
   --light-rose-950: var(--color-rose-950);
 }
 
-.dark,
-.home-dark {
+.dark {
   color-scheme: dark;
   --background: #0b1020;
   --foreground: #e6eaf5;
 }
 
-.dark body,
-.home-dark {
+.dark body {
   --color-white: #131a2e;
   --brand: #3d74ff;
   --brand-dark: #2a5ef0;
@@ -297,22 +304,15 @@ body {
 .dark body [class*="bg-white/1"],
 .dark body [class*="bg-white/2"],
 .dark body [class*="bg-white/3"],
-.dark body [class*="ring-white/"],
-.home-dark [class*="text-white"],
-.home-dark [class*="bg-white/1"],
-.home-dark [class*="bg-white/2"],
-.home-dark [class*="bg-white/3"],
-.home-dark [class*="ring-white/"] {
+.dark body [class*="ring-white/"] {
   --color-white: #fff;
 }
 /* …lekin ularning ichidagi oddiy oq kartochka/tugmalar baribir to‘q bo‘ladi */
-:where(.dark body [class*="text-white"] *, .dark body [class*="bg-white/1"] *, .dark body [class*="bg-white/2"] *, .dark body [class*="bg-white/3"] *),
-:where(.home-dark [class*="text-white"] *, .home-dark [class*="bg-white/1"] *, .home-dark [class*="bg-white/2"] *, .home-dark [class*="bg-white/3"] *) {
+:where(.dark body [class*="text-white"] *, .dark body [class*="bg-white/1"] *, .dark body [class*="bg-white/2"] *, .dark body [class*="bg-white/3"] *) {
   --color-white: #131a2e;
 }
 
-.dark body .keep-light,
-.home-dark .keep-light {
+.dark body .keep-light {
   --color-white: var(--light-white);
   --color-slate-50: var(--light-slate-50);
   --color-slate-100: var(--light-slate-100);
@@ -429,41 +429,31 @@ body {
 }
 
 /* Doim to‘q bo‘lishi kerak bo‘lgan joylar (modal fon, “Tugagan” belgilari) */
-.dark body [class*="bg-slate-900/"],
-.home-dark [class*="bg-slate-900/"] {
+.dark body [class*="bg-slate-900/"] {
   background-color: rgb(2 6 23 / 0.65);
 }
-.dark body .bg-slate-900,
-.home-dark .bg-slate-900 {
+.dark body .bg-slate-900 {
   background-color: #020617;
 }
-.dark body .bg-slate-800,
-.home-dark .bg-slate-800 {
+.dark body .bg-slate-800 {
   background-color: #0f172a;
 }
 
-.dark .text-\[\#0b1437\],
-.home-dark .text-\[\#0b1437\] {
+.dark .text-\[\#0b1437\] {
   color: var(--foreground);
 }
 
 /* Och rangli dekor gradiyentlar */
 .dark body [class*="from-[#f"]:not(.keep-light, .keep-light *),
-.dark body [class*="from-[#e"]:not(.keep-light, .keep-light *),
-.home-dark [class*="from-[#f"]:not(.keep-light, .keep-light *),
-.home-dark [class*="from-[#e"]:not(.keep-light, .keep-light *) {
+.dark body [class*="from-[#e"]:not(.keep-light, .keep-light *) {
   --tw-gradient-from: #131a2e;
 }
 .dark body [class*="via-[#f"]:not(.keep-light, .keep-light *),
-.dark body [class*="via-[#e"]:not(.keep-light, .keep-light *),
-.home-dark [class*="via-[#f"]:not(.keep-light, .keep-light *),
-.home-dark [class*="via-[#e"]:not(.keep-light, .keep-light *) {
+.dark body [class*="via-[#e"]:not(.keep-light, .keep-light *) {
   --tw-gradient-via: #172041;
 }
 .dark body [class*="to-[#e"]:not(.keep-light, .keep-light *),
-.dark body [class*="to-[#d"]:not(.keep-light, .keep-light *),
-.home-dark [class*="to-[#e"]:not(.keep-light, .keep-light *),
-.home-dark [class*="to-[#d"]:not(.keep-light, .keep-light *) {
+.dark body [class*="to-[#d"]:not(.keep-light, .keep-light *) {
   --tw-gradient-to: #1a2647;
 }
 
@@ -580,20 +570,48 @@ body {
   }
 }
 
-/* ---------- Bosh sahifa: to‘q neon “ombor” uslubi ---------- */
-.home-dark {
+/* ---------- Bosh sahifa: neon “ombor” uslubi, yorug‘ va qorong‘i ko‘rinishda ---------- */
+.home {
+  --background: #f3f6ff;
+  --neon: #22d3ee;
+  --h-bg: #f3f6ff;
+  --h-ink: #0b1437;
+  --h-ink2: #2a3563;
+  --h-soft: #55618a;
+  --h-accent: #5548e8;
+  --h-veil: rgb(84 96 235 / 0.08);
+  --h-line: rgb(70 86 210 / 0.22);
+  --h-panel: rgb(255 255 255 / 0.86);
+  --h-gold: #b45309;
+  --h-hero: linear-gradient(180deg, #f7f9ff 0%, #e9eeff 55%, #dfe5ff 100%);
+  --h-title: linear-gradient(90deg, #1d86f5, #5b5bf0, #9333ea);
+  --h-card: linear-gradient(135deg, #dfe6ff, #eef1ff 50%, #f0e2ff);
+  --h-band: radial-gradient(ellipse at 20% 0%, #d5deff 0%, #e8edff 45%, #f3f6ff 100%);
+  background: var(--background);
+  color: var(--foreground);
+}
+.dark .home {
   --background: #030716;
   --color-white: #0a1130;
   --brand-soft: #14215a;
   --color-slate-50: #0d1849;
   --color-slate-100: #16225a;
   --color-slate-200: #22306b;
-  background: var(--background);
-  color: var(--foreground);
-  --neon: #22d3ee;
-  --gold: #ffd21f;
+  --h-bg: #030716;
+  --h-ink: #fff;
+  --h-ink2: #dbe3ff;
+  --h-soft: #b9c5ee;
+  --h-accent: #a5b4fc;
+  --h-veil: rgb(255 255 255 / 0.06);
+  --h-line: rgb(150 170 255 / 0.22);
+  --h-panel: rgb(11 18 56 / 0.8);
+  --h-gold: #ffcf24;
+  --h-hero: linear-gradient(180deg, #020512 0%, #030818 45%, #050b26 100%);
+  --h-title: linear-gradient(90deg, #5cc3ff, #8b8bff, #b06bff);
+  --h-card: linear-gradient(135deg, #1b1f6b, #0d1446 50%, #2a1260);
+  --h-band: radial-gradient(ellipse at 20% 0%, #141d63 0%, #080d30 45%, #030716 100%);
 }
-.home-dark header {
+.dark .home header {
   background: rgb(2 5 18 / 0.8);
   border-color: rgb(130 165 255 / 0.14);
 }
@@ -662,7 +680,7 @@ body {
   transform: scale(0.97);
 }
 /* Bosh sahifa headerida faol havola — to‘ldirilgan ko‘k pill */
-.home-dark header nav a.bg-brand-soft {
+.home header nav a.bg-brand-soft {
   background: linear-gradient(90deg, #4f7cff, #6366f1);
   color: #fff;
   border-radius: 9999px;

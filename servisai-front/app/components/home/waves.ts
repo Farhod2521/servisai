@@ -1,4 +1,4 @@
-import { heroMetrics } from "./metrics";
+import { heroMetrics, isLight, onTheme } from "./metrics";
 
 // Vitrina orqasidagi fon: yorqin gumbaz va nuqtali to‘r-lentalar (chetlari neon chiziq).
 // Oddiy 2D canvas, soniyasiga 30 kadr — kuchsiz qurilmalarda ham yengil.
@@ -88,10 +88,13 @@ export function startWaves(canvas: HTMLCanvasElement, opts: { still: boolean }) 
   const draw = () => {
     const { cx, sy, u, wide } = heroMetrics(W, H);
     g.clearRect(0, 0, W, H);
-    g.globalCompositeOperation = "lighter";
+    // Yorug‘ fonda ranglar qo‘shilib oqarib ketmasligi uchun oddiy ustma-ust chiziladi
+    const light = isLight();
+    g.globalCompositeOperation = light ? "source-over" : "lighter";
     g.lineCap = "round";
 
     const spot = (x: number, y: number, r: number, c: string, o: number) => {
+      if (light) o *= 0.6;
       const s = g.createRadialGradient(x, y, 0, x, y, r);
       s.addColorStop(0, `rgba(${c},${o})`);
       s.addColorStop(0.45, `rgba(${c},${o * 0.38})`);
@@ -145,7 +148,7 @@ export function startWaves(canvas: HTMLCanvasElement, opts: { still: boolean }) 
       const lg = g.createLinearGradient(Math.min(...xs), 0, Math.max(...xs), 0);
       // “Barg” orqaga qaytadi, shuning uchun uning rangi balandlik bo‘yicha
       const col = ri === 0 ? g.createLinearGradient(0, A[0][1], 0, A[A.length - 1][1]) : lg;
-      rb.colors.forEach(([s, c]) => col.addColorStop(s, `rgba(${c})`));
+      rb.colors.forEach(([s, c]) => col.addColorStop(s, `rgba(${light ? c.replace(/^(34,2\d\d,238|20,184,200)/, "8,145,190") : c})`));
 
       // Yengil to‘ldirish
       g.globalAlpha = 0.13;
@@ -203,6 +206,7 @@ export function startWaves(canvas: HTMLCanvasElement, opts: { still: boolean }) 
   ro.observe(canvas);
 
   let visible = true;
+  const offTheme = onTheme(draw);
   const io = new IntersectionObserver((e) => (visible = e[0].isIntersecting));
   io.observe(canvas);
 
@@ -219,5 +223,6 @@ export function startWaves(canvas: HTMLCanvasElement, opts: { still: boolean }) 
     cancelAnimationFrame(raf);
     ro.disconnect();
     io.disconnect();
+    offTheme();
   };
 }

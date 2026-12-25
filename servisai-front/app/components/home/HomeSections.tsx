@@ -6,7 +6,7 @@ import { useProducts } from "../../lib/products";
 import { formatPrice } from "../../mahsulotlar/catalog-data";
 import { useSupport } from "../SupportLink";
 import { ArrowRight, CartFilled, Grid, Headset, Send, Users, Wallet } from "../icons";
-import { groupProducts } from "./Showroom";
+import { groupProducts } from "./groups";
 
 const PER_BAY = 6;
 
@@ -50,7 +50,7 @@ export function PriceBoard() {
             <h2 className="text-[clamp(2rem,5vw,3.2rem)] font-black italic leading-none tracking-tight">Ombordagi barcha servislar</h2>
             <p className="mt-3 max-w-xl text-h-soft">Narxlar so‘mda, eng arzon tarifdan. Brendni bosing — barcha tariflari ochiladi.</p>
           </div>
-          <Link href="/mahsulotlar" className="btn-glow min-h-11 rounded-full px-6 text-sm">
+          <Link href="/mahsulotlar" className="metal min-h-11 rounded-xl px-6 text-sm">
             Katalogni ochish <ArrowRight className="size-4" />
           </Link>
         </div>
@@ -59,8 +59,8 @@ export function PriceBoard() {
           {loading
             ? [0, 1, 2, 3].map((i) => <div key={i} className="mb-10 h-72 break-inside-avoid animate-pulse rounded-3xl bg-h-veil" />)
             : groups.map((g) => (
-                <div key={g.id} className="mb-12 break-inside-avoid">
-                  <div className="flex items-center justify-between gap-3 border-b-4 pb-2.5" style={{ borderImage: "linear-gradient(90deg,#4f7cff,#a855f7) 1" }}>
+                <div key={g.id} className="mb-12 break-inside-avoid" style={{ ["--neon" as string]: g.color }}>
+                  <div className="flex items-center justify-between gap-3 border-b-4 pb-2.5" style={{ borderColor: g.color }}>
                     <h3 className="flex items-center gap-2.5 text-xl font-extrabold">
                       <span className="text-h-accent [&_svg]:size-5">{g.icon}</span>
                       {g.label}
@@ -81,7 +81,7 @@ export function PriceBoard() {
                       <span className="whitespace-nowrap text-right text-lg font-black italic text-h-gold">
                         {it.price !== null ? `${formatPrice(it.price)} dan` : "—"}
                       </span>
-                      <span className="btn-glow size-10 rounded-full text-xl transition group-hover:scale-110" aria-hidden>
+                      <span className="metal size-11 rounded-full text-xl transition group-hover:scale-110" aria-hidden>
                         +
                       </span>
                     </Link>
@@ -178,14 +178,14 @@ export function OrderBand() {
           <p className="text-sm font-semibold uppercase tracking-[0.18em] text-h-soft">Tayyormisiz?</p>
           <p className="mt-2 text-3xl font-black italic leading-tight">Kerakli servisni hoziroq oling</p>
           <p className="mt-3 text-h-soft">Savol bo‘lsa, operatorimiz Telegram’da kun-u tun javob beradi.</p>
-          <Link href="/mahsulotlar" className="btn-glow mt-6 min-h-13 w-full rounded-full text-base">
+          <Link href="/mahsulotlar" className="metal mt-6 min-h-13 w-full rounded-xl text-base">
             Mahsulotlarni ko‘rish <ArrowRight className="size-4" />
           </Link>
           <a
             href={`https://t.me/${support}`}
             target="_blank"
             rel="noreferrer"
-            className="mt-3 flex min-h-13 items-center justify-center gap-2.5 rounded-full bg-[#229ed9] font-extrabold text-[#fff] transition hover:brightness-110"
+            className="mt-3 flex min-h-13 items-center justify-center gap-2.5 rounded-xl bg-[#229ed9] font-extrabold text-[#fff] transition hover:brightness-110"
           >
             <Send className="size-5" /> @{support}
           </a>

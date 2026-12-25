@@ -1,4 +1,4 @@
-"""Yuklanadigan ommaviy rasmlar: mahsulot logolari va e’lon (yangilik) rasmlari.
+"""Yuklanadigan ommaviy rasmlar: mahsulot logolari, e’lon (yangilik) rasmlari va bosh sahifa vitrinasi logolari.
 
 Fayllar `media/<papka>` ga saqlanadi va `/api/media/<papka>/...` orqali ommaga beriladi
 (cheklar `media/receipts` da — ular ochiq EMAS).
@@ -10,7 +10,7 @@ from pathlib import Path
 from .config import settings
 
 # Ommaga ochiq papkalar (main.py da mount qilinadi)
-PUBLIC_FOLDERS = ("logos", "banners")
+PUBLIC_FOLDERS = ("logos", "banners", "showroom")
 LOGO_URL_PREFIX = "/api/media/logos/"
 MAX_LOGO_SIZE = 2 * 1024 * 1024
 

@@ -583,33 +583,29 @@ body {
   --h-line: rgb(70 86 210 / 0.22);
   --h-panel: rgb(255 255 255 / 0.86);
   --h-gold: #b45309;
-  --h-hero: linear-gradient(180deg, #f7f9ff 0%, #e9eeff 55%, #dfe5ff 100%);
-  --h-title: linear-gradient(90deg, #1d86f5, #5b5bf0, #9333ea);
   --h-card: linear-gradient(135deg, #dfe6ff, #eef1ff 50%, #f0e2ff);
   --h-band: radial-gradient(ellipse at 20% 0%, #d5deff 0%, #e8edff 45%, #f3f6ff 100%);
   background: var(--background);
   color: var(--foreground);
 }
 .dark .home {
-  --background: #030716;
+  --background: #040b2e;
   --color-white: #0a1130;
   --brand-soft: #14215a;
   --color-slate-50: #0d1849;
   --color-slate-100: #16225a;
   --color-slate-200: #22306b;
-  --h-bg: #030716;
+  --h-bg: #040b2e;
   --h-ink: #fff;
   --h-ink2: #dbe3ff;
   --h-soft: #b9c5ee;
   --h-accent: #a5b4fc;
   --h-veil: rgb(255 255 255 / 0.06);
   --h-line: rgb(150 170 255 / 0.22);
-  --h-panel: rgb(11 18 56 / 0.8);
-  --h-gold: #ffcf24;
-  --h-hero: linear-gradient(180deg, #020512 0%, #030818 45%, #050b26 100%);
-  --h-title: linear-gradient(90deg, #5cc3ff, #8b8bff, #b06bff);
+  --h-panel: rgb(2 6 28 / 0.85);
+  --h-gold: #ffd21f;
   --h-card: linear-gradient(135deg, #1b1f6b, #0d1446 50%, #2a1260);
-  --h-band: radial-gradient(ellipse at 20% 0%, #141d63 0%, #080d30 45%, #030716 100%);
+  --h-band: linear-gradient(180deg, #0a1f86, #0a1660);
 }
 .dark .home header {
   background: rgb(2 5 18 / 0.8);

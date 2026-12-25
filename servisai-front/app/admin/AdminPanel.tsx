@@ -12,6 +12,7 @@ import {
   Close,
   Gift,
   Home,
+  Layers,
   Lightbulb,
   Megaphone,
   Menu,
@@ -30,6 +31,7 @@ import OrdersAdmin from "./OrdersAdmin";
 import RewardsAdmin from "./RewardsAdmin";
 import SiteSwitch from "./SiteSwitch";
 import SuggestionsAdmin from "./SuggestionsAdmin";
+import LogosAdmin from "./LogosAdmin";
 import IntegrationsAdmin from "./IntegrationsAdmin";
 import TelegramAdmin from "./TelegramAdmin";
 import UsersAdmin from "./UsersAdmin";
@@ -58,6 +60,7 @@ const tabs = [
     icon: Megaphone,
     group: "Marketing",
   },
+  { id: "logolar", label: "Logolar", icon: Layers, group: "Marketing" },
   { id: "telegram", label: "Telegram guruh", icon: Send, group: "Marketing" },
 ] as const;
 
@@ -261,6 +264,7 @@ export default function AdminPanel() {
           {tab === "sovgalar" && <RewardsAdmin />}
           {tab === "takliflar" && <SuggestionsAdmin />}
           {tab === "yangiliklar" && <AnnouncementsAdmin />}
+          {tab === "logolar" && <LogosAdmin />}
           {tab === "telegram" && <TelegramAdmin />}
           {tab === "integratsiyalar" && <IntegrationsAdmin />}
         </div>
